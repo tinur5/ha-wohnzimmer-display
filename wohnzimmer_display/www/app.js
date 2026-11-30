@@ -39,6 +39,10 @@
     storm: svg(CLOUD + '<path d="M34 46l-6 9h8l-4 9"/>'),
     wash: svg('<rect x="12" y="6" width="40" height="52" rx="5"/><circle cx="32" cy="36" r="13"/><path d="M24 36c3-4 5 4 8 0s5 4 8 0M20 14h4M30 14h14"/>'),
     mute: svg('<path d="M10 26h10l14-12v36L20 38H10z"/><path d="M42 26l12 12M54 26L42 38"/>'),
+    prev: svg('<path d="M16 14v36M50 14L24 32l26 18z"/>'),
+    next: svg('<path d="M48 14v36M14 14l26 18-26 18z"/>'),
+    play: svg('<path d="M20 12l32 20-32 20z"/>'),
+    pause: svg('<path d="M22 14v36M42 14v36"/>'),
     music: svg('<path d="M24 46V14l26-6v32"/><circle cx="17" cy="46" r="7"/><circle cx="43" cy="40" r="7"/>'),
     sound: svg('<path d="M10 26h10l14-12v36L20 38H10z"/><path d="M42 24a12 12 0 0 1 0 16M48 18a20 20 0 0 1 0 28"/>')
   };
@@ -326,7 +330,7 @@
     return String(src || "").replace(/^hdmi(\d)$/i, "HDMI $1").replace(/^digital_tv$/i, "TV-Programm");
   }
   function renderTv() {
-    var tv = S[cfg.tv.entity], xb = cfg.tv.xbox ? S[cfg.tv.xbox] : null, on, title, main, sub, cls = " idle", lab = "Fernseher";
+    var tv = S[cfg.tv.entity], xb = cfg.tv.xbox ? S[cfg.tv.xbox] : null, on, title, main, sub = "", cls = " idle", lab = "Fernseher";
     var xbOn = xb && xb.state !== "off" && xb.state !== "unavailable" && xb.state !== "unknown";
     on = tv && tv.state !== "off" && tv.state !== "unavailable" && tv.state !== "unknown";
     if (xbOn) {
@@ -338,7 +342,7 @@
       var vl = num(tv.attributes.volume_level);
       if (vl !== null) { sub += " · Ton " + Math.round(vl * 100); }
     } else { main = "Aus"; sub = ""; }
-    $("tvcard").className = "card st" + cls;
+    $("tvrow").className = "mrow" + cls;
     setText($("tvlab"), lab); setText($("tvmain"), main); setText($("tvsub"), sub);
     setHtml($("tvic"), ICON.tv);
   }
@@ -355,35 +359,53 @@
   $("tvdown").addEventListener("click", function () { tvCall("volume_down"); });
   $("tvoff").addEventListener("click", function () { tvCall("turn_off", "Der Fernseher wird ausgeschaltet"); });
 
-  // ---------- Musik (Alexa in der Kueche): nur Anzeige, erscheint nur bei laufender oder pausierter Wiedergabe ----------
+  // ---------- Musik (Alexa in der Kueche): erscheint nur bei laufender oder pausierter Wiedergabe ----------
+  var musicPlaying = false;
+  function musicSt() { return cfg.music && cfg.music.entity ? S[cfg.music.entity] : null; }
   function renderMusic() {
-    var el = $("music"), st = cfg.music && cfg.music.entity ? S[cfg.music.entity] : null, a, title, artist, paused, cls;
-    paused = st && st.state === "paused";
-    cls = "card st" + (st && (st.state === "playing" || paused) ? " run" : " hidden");
+    var el = $("musicrow"), st = musicSt(), a, title, artist, paused, cls;
+    paused = !!st && st.state === "paused";
+    musicPlaying = !!st && st.state === "playing";
+    cls = "mrow" + (musicPlaying || paused ? " run" : " hidden");
     if (el.className !== cls) { el.className = cls; }
-    if (cls.indexOf("hidden") !== -1) { return; }
+    if (!musicPlaying && !paused) { return; }
     a = st.attributes;
-    title = a.media_title || a.app_name || "";
+    title = a.media_title || a.app_name || "Musik";
     artist = a.media_artist || "";
     setHtml($("musicic"), ICON.music);
-    setText($("musiclab"), paused ? "Musik · pausiert" : "Musik in der Küche");
-    setText($("musicmain"), title || "Läuft");
+    setText($("musicmain"), "Küche · " + title + (paused ? " (pausiert)" : ""));
     setText($("musicsub"), artist);
+    setHtml($("mprev"), ICON.prev);
+    setHtml($("mnext"), ICON.next);
+    setHtml($("mplay"), paused ? ICON.play : ICON.pause);
   }
+  function musicCall(service, okMsg) {
+    callService("media_player", service, [cfg.music.entity], function (ok) {
+      if (!ok) { toast("Das hat leider nicht geklappt", true); }
+      else if (okMsg) { toast(okMsg); }
+    });
+  }
+  $("mprev").addEventListener("click", function () { musicCall("media_previous_track"); });
+  $("mnext").addEventListener("click", function () { musicCall("media_next_track"); });
+  $("mplay").addEventListener("click", function () { musicCall(musicPlaying ? "media_pause" : "media_play"); });
+  $("mup").addEventListener("click", function () { musicCall("volume_up"); });
+  $("mdown").addEventListener("click", function () { musicCall("volume_down"); });
 
   // ---------- Alles stumm ----------
   var muteTargets = [], muted = false;
   function renderMute() {
     var i, st, n = 0, m = 0;
     muteTargets = [];
-    for (i = 0; i < cfg.mute.length; i++) {
-      st = S[cfg.mute[i]];
+    var list = cfg.mute.slice();
+    if (cfg.music && cfg.music.entity && list.indexOf(cfg.music.entity) === -1) { list.push(cfg.music.entity); }
+    for (i = 0; i < list.length; i++) {
+      st = S[list[i]];
       if (!st || st.state === "unavailable" || st.state === "unknown" || st.state === "off") { continue; }
-      muteTargets.push(cfg.mute[i]); n++;
+      muteTargets.push(list[i]); n++;
       if (st.attributes.is_volume_muted === true) { m++; }
     }
     muted = n > 0 && m === n;
-    $("mute").className = "card st" + (muted ? " on" : "");
+    $("mute").className = muted ? "on" : "";
     setHtml($("muteic"), muted ? ICON.mute : ICON.sound);
     setText($("mutemain"), muted ? "Stumm" : "Alles stumm");
     setText($("mutesub"), muted ? "Antippen = Ton an" : "Antippen = Ton aus");

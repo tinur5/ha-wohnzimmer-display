@@ -106,21 +106,33 @@ body.offline #banner { display: block; }
 .st.run { border-color: #E2D6C0; }
 .st.done { border-color: #9CD0B2; }
 .st.done .sic { color: #9CD0B2; }
-.st.hidden { display: none; }
-#music { flex: 1.5 1 0; }
-#music .sm { text-overflow: ellipsis; }
-button.st { cursor: pointer; }
-button.st:active { background: #2F6A5E; }
-#mute { margin-right: 0; flex: 1.05 1 0; }
-#mute .sm { font-size: 2.8vh; }
-#mute.on { background: #CBBBA2; background: linear-gradient(135deg, #DDD0BA 0%, #B3A284 100%); border-color: #F4EEE2; color: #10302A; }
-#mute.on .sic, #mute.on .sm, #mute.on .ss { color: #10302A; }
+.st.hidden, .mrow.hidden { display: none; }
+
+/* Ton & Medien: Fernseher, Musik und "Alles stumm" in einer Karte */
+#media { flex: 4.3 1 0; margin-right: 0; padding: 0.8vh 1vw; }
+#mrows { flex: 1; min-width: 0; }
+.mrow { display: flex; align-items: center; height: 6.3vh; margin: 0.2vh 0; }
+.mrow .sic { width: 4.6vh; height: 4.6vh; margin-right: 0.8vw; }
+.mrow .stx { overflow: hidden; }
+.mt { font-size: 2.6vh; line-height: 3.2vh; color: #F4EEE2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mrow .ss { font-size: 1.9vh; line-height: 2.4vh; max-height: 2.4vh; white-space: nowrap; text-overflow: ellipsis; }
+.mrow.idle .sic, .mrow.idle .mt { color: #9DB2A8; }
+.mctl { display: none; flex: none; margin-left: 0.4vw; }
+.mrow.run .mctl { display: flex; }
+.mctl .tb.sm { width: 5.6vh; height: 5.6vh; margin-left: 0.4vw; }
+.mctl .tb.sm.off { width: auto; padding: 0 1.6vh; border-radius: 3vh; font-size: 2.2vh; }
+.tb svg { width: 56%; height: 56%; display: block; margin: 0 auto; }
+#mute { flex: none; width: 12vw; align-self: stretch; margin: 0 0 0 0.8vw; padding: 0; background: none; border: 0; border-left: 1px solid rgba(203,187,162,.45);
+  color: #F4EEE2; font-family: inherit; cursor: pointer; outline: none; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#mute:active { background: #2F6A5E; }
+#muteic { width: 5vh; height: 5vh; color: #E2D6C0; }
+#muteic svg { width: 100%; height: 100%; }
+#mutemain { font-size: 2.4vh; margin-top: 0.4vh; }
+#mutesub { font-size: 1.8vh; color: #D5CDBD; }
+#mute.on { background: #CBBBA2; background: linear-gradient(135deg, #DDD0BA 0%, #B3A284 100%); color: #10302A; border-radius: 0 2.4vh 2.4vh 0; }
+#mute.on #muteic, #mute.on #mutesub { color: #10302A; }
 
 /* Fernseher-Bedienung */
-#tvcard { flex: 1.9 1 0; }
-#tvcard .sic { margin-right: 0.6vw; }
-#tvctl { display: none; flex: none; margin-left: 0.6vw; }
-#tvcard.run #tvctl { display: flex; }
 .tb { width: 7.6vh; height: 7.6vh; margin-left: 0.4vw; border: 1px solid #CBBBA2; border-radius: 50%; background: #255A50;
   color: #F4EEE2; font-size: 4.4vh; font-family: inherit; line-height: 1; padding: 0; cursor: pointer; outline: none; }
 .tb:active { background: #4F8274; }

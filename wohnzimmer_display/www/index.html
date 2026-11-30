@@ -53,10 +53,21 @@
 
   <div id="status">
     <div id="laundry"></div>
-    <div id="music" class="card st"><div class="sic" id="musicic"></div><div class="stx"><div class="sl" id="musiclab">Musik</div><div class="sm" id="musicmain">-</div><div class="ss" id="musicsub"></div></div></div>
-    <div id="tvcard" class="card st"><div class="sic" id="tvic"></div><div class="stx"><div class="sl" id="tvlab">Fernseher</div><div class="sm" id="tvmain">-</div><div class="ss" id="tvsub"></div></div>
-      <div id="tvctl"><button class="tb" id="tvdown" aria-label="Leiser">&minus;</button><button class="tb" id="tvup" aria-label="Lauter">+</button><button class="tb off" id="tvoff">Aus</button></div></div>
-    <button id="mute" class="card st"><div class="sic" id="muteic"></div><div class="stx"><div class="sm" id="mutemain">Alles stumm</div><div class="ss" id="mutesub">Antippen</div></div></button>
+    <div id="media" class="card st">
+      <div id="mrows">
+        <div id="tvrow" class="mrow idle">
+          <div class="sic" id="tvic"></div>
+          <div class="stx"><div class="mt"><span id="tvlab">Fernseher</span> · <span id="tvmain">-</span></div><div class="ss" id="tvsub"></div></div>
+          <div class="mctl"><button class="tb sm" id="tvdown" aria-label="Leiser">&minus;</button><button class="tb sm" id="tvup" aria-label="Lauter">+</button><button class="tb sm off" id="tvoff">Aus</button></div>
+        </div>
+        <div id="musicrow" class="mrow hidden">
+          <div class="sic" id="musicic"></div>
+          <div class="stx"><div class="mt" id="musicmain">-</div><div class="ss" id="musicsub"></div></div>
+          <div class="mctl"><button class="tb sm" id="mprev" aria-label="Zurück"></button><button class="tb sm" id="mplay" aria-label="Pause"></button><button class="tb sm" id="mnext" aria-label="Weiter"></button><button class="tb sm" id="mdown" aria-label="Leiser">&minus;</button><button class="tb sm" id="mup" aria-label="Lauter">+</button></div>
+        </div>
+      </div>
+      <button id="mute" type="button"><div id="muteic"></div><div id="mutemain">Alles stumm</div><div id="mutesub">Antippen</div></button>
+    </div>
   </div>
 
   <div id="bottom">

@@ -5,7 +5,7 @@ Das Display bekommt KEIN Token. Dieser Server meldet sich selbst bei Home Assist
 (Supervisor-Token) und leitet nur das weiter, was die Seite braucht:
   - Zustaende der konfigurierten Entitaeten lesen
   - Wettervorschau lesen
-  - was der Musik-Player (z. B. Alexa in der Kueche) gerade spielt (nur lesen)
+  - den Musik-Player (z. B. Alexa in der Kueche) anzeigen und Zurueck / Pause / Weiter / Leiser / Lauter
   - die konfigurierten Szenen starten
   - die konfigurierten Lichter ausschalten
 Alles andere wird abgelehnt. Nur Python-Standardbibliothek, keine Pakete noetig.
@@ -35,6 +35,10 @@ def log(*a):
 with open(OPTIONS_PATH, encoding="utf-8") as f:
     OPT = json.load(f)
 
+# Fehlt die Option (App-Update ohne neue Einstellung), gilt die Kueche; ein leerer Wert schaltet die Musik aus.
+MUSIC_ENTITY = OPT["music_entity"] if "music_entity" in OPT else "media_player.kuche"
+MUSIC_ENTITY = MUSIC_ENTITY or ""
+
 CFG = {
     "url": "",            # leer = gleicher Server wie die Seite
     "token": "proxy",     # Platzhalter, wird nicht benutzt
@@ -48,14 +52,14 @@ CFG = {
     "laundry": OPT["laundry"],
     "tv": {"entity": OPT["tv_entity"], "sources": OPT["tv_sources"], "xbox": OPT.get("xbox_entity") or ""},
     "mute": OPT["mute_players"],
-    "music": {"entity": OPT.get("music_entity") or ""},
+    "music": {"entity": MUSIC_ENTITY},
 }
 LIGHTS = {e for g in OPT["lights"] for e in g["entities"]}
 SCENES = {s["entity"] for s in OPT["scenes"]}
-MUTE = set(OPT["mute_players"])
+MUSIC = {MUSIC_ENTITY} if MUSIC_ENTITY else set()
+MUTE = set(OPT["mute_players"]) | MUSIC   # "Alles stumm" gilt auch fuer die Musik
 LAUNDRY = {e for l in OPT["laundry"] for e in (l["state_entity"], l["phase_entity"], l["time_entity"])}
 MEDIA = {OPT["tv_entity"]} | ({OPT["xbox_entity"]} if OPT.get("xbox_entity") else set())
-MUSIC = {OPT["music_entity"]} if OPT.get("music_entity") else set()
 READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"]} | LIGHTS | LAUNDRY | MEDIA | MUTE | MUSIC
 
 
@@ -91,6 +95,10 @@ def filter_message(m):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
         if dom == "media_player" and srv in ("turn_off", "volume_up", "volume_down") and \
                 all(e == OPT["tv_entity"] for e in ents):
+            return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
+        if dom == "media_player" and MUSIC_ENTITY and \
+                srv in ("media_play", "media_pause", "media_next_track", "media_previous_track", "volume_up", "volume_down") \
+                and all(e == MUSIC_ENTITY for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
         if dom == "media_player" and srv == "volume_mute" and all(e in MUTE for e in ents):
             d = m.get("service_data")
