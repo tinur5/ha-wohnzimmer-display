@@ -326,8 +326,10 @@ async def handle(reader, writer):
         peer = writer.get_extra_info("peername")
         if path.lower().startswith("/app") or path.lower().endswith((".xml", ".wgt")):
             log("Display-Abruf:", path, "von", peer[0] if peer else "?")
-            path = path.lower() if path.lower().startswith("/app") or path.lower() in ("/sssp_config.xml", "/hakiosk.wgt") else path
-            path = {"/hakiosk.wgt": "/HAKiosk.wgt", "/app/hakiosk.wgt": "/app/HAKiosk.wgt"}.get(path, path)
+            lp = path.lower()
+            # Das Display haengt an die eingegebene Adresse teils selbst "sssp_config.xml" bzw. den Paketnamen an.
+            if lp.startswith("/app") or lp in ("/sssp_config.xml", "/hakiosk.wgt"):
+                path = "/app/HAKiosk.wgt" if lp.endswith(".wgt") else "/app/sssp_config.xml"
         hdr = {}
         for ln in lines[1:]:
             if ":" in ln:
