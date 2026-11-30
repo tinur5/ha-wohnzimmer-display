@@ -11,6 +11,8 @@ Alles andere wird abgelehnt. Nur Python-Standardbibliothek, keine Pakete noetig.
 """
 import asyncio
 import base64
+import io
+import zipfile
 import hashlib
 import json
 import mimetypes
@@ -108,6 +110,45 @@ def calc_version():
 
 
 VERSION = calc_version()
+
+
+# ---------------------------------------------------------------- Samsung-URL-Launcher: kleine Tizen-Web-App
+# Der URL Launcher nimmt keine normale Webseite, sondern eine "Web-App" (sssp_config.xml + .wgt).
+# Die App besteht nur aus einer Weiterleitung auf diese Seite. Sie wird passend zur Adresse gebaut, unter der
+# das Display den Server erreicht.
+WGT_CONFIG = """<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://example.com/HAKiosk" version="1.0.0" viewmodes="maximized">
+  <tizen:application id="HAKiosk01.HAKiosk" package="HAKiosk01" required_version="4.0"/>
+  <content src="index.html"/>
+  <feature name="http://tizen.org/feature/screen.size.all"/>
+  <access origin="*" subdomains="true"/>
+  <tizen:allow-navigation>*</tizen:allow-navigation>
+  <name>HAKiosk</name>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto"/>
+</widget>
+"""
+WGT_INDEX = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Zuhause</title>
+<style>html,body{margin:0;height:100%;background:#1E1A1B;color:#C6A27E;font-family:Arial,sans-serif;font-size:4vh;text-align:center}
+body{padding-top:44vh}</style></head><body>Einen Moment bitte …
+<script>location.replace("__URL__");</script></body></html>
+"""
+
+
+def build_wgt(base_url):
+    """Gibt die .wgt-Datei (zip) fuer die angegebene Basisadresse zurueck. Immer gleich fuer gleiche Adresse."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, text in (("config.xml", WGT_CONFIG), ("index.html", WGT_INDEX.replace("__URL__", base_url))):
+            zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.external_attr = 0o644 << 16
+            z.writestr(zi, text.encode("utf-8"))
+    return buf.getvalue()
+
+
+def base_url_from(hdr):
+    host = hdr.get("host", "").strip() or "homeassistant.local:%d" % PORT
+    return "http://" + host + "/"
 
 
 # ---------------------------------------------------------------- WebSocket (RFC 6455, minimal)
@@ -295,6 +336,15 @@ async def handle(reader, writer):
             await writer.drain()
             ws = WS(reader, writer, client=False)
             return await proxy(ws)
+
+        if path in ("/app", "/app/", "/app/sssp_config.xml", "/sssp_config.xml"):
+            size = len(build_wgt(base_url_from(hdr)))
+            body = ('<?xml version="1.0" encoding="UTF-8"?>\n<widget>\n  <ver>1.0.0</ver>\n  <size>%d</size>\n'
+                    '  <widgetname>HAKiosk</widgetname>\n</widget>\n' % size).encode("utf-8")
+            return await respond(writer, "200 OK", body, "application/xml")
+
+        if path in ("/app/HAKiosk.wgt", "/HAKiosk.wgt"):
+            return await respond(writer, "200 OK", build_wgt(base_url_from(hdr)), "application/octet-stream")
 
         if path == "/version":
             return await respond(writer, "200 OK", VERSION.encode(), "text/plain")
