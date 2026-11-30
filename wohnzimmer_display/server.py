@@ -86,6 +86,9 @@ def filter_message(m):
         dom, srv = m.get("domain"), m.get("service")
         if dom == "scene" and srv == "turn_on" and all(e in SCENES for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
+        if dom == "media_player" and srv in ("turn_off", "volume_up", "volume_down") and \
+                all(e == OPT["tv_entity"] for e in ents):
+            return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
         if dom == "media_player" and srv == "volume_mute" and all(e in MUTE for e in ents):
             d = m.get("service_data")
             if isinstance(d, dict) and set(d) == {"is_volume_muted"} and isinstance(d["is_volume_muted"], bool):

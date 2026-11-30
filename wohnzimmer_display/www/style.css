@@ -93,7 +93,7 @@ body.offline #banner { display: block; }
 
 /* ---------- Status: Waesche, Fernseher, Stumm ---------- */
 #status { height: 15vh; margin-top: 1.4vh; display: flex; }
-#laundry { flex: 2.7 1 0; display: flex; min-width: 0; }
+#laundry { flex: 3 1 0; display: flex; min-width: 0; }
 .st { flex: 1 1 0; min-width: 0; overflow: hidden; margin-right: 1.2vw; padding: 1vh 1vw; display: flex; align-items: center;
   font-family: inherit; color: #F3E4D0; text-align: left; outline: none; }
 .sic { width: 6.4vh; height: 6.4vh; flex: none; margin-right: 1vw; color: #E8C9A0; }
@@ -101,13 +101,24 @@ body.offline #banner { display: block; }
 .stx { min-width: 0; flex: 1; }
 .sl { font-size: 2.2vh; color: #C6A27E; }
 .sm { font-size: 3vh; color: #F8EBDA; white-space: nowrap; overflow: hidden; }
-.ss { font-size: 2.2vh; color: #D9C9B8; white-space: nowrap; overflow: hidden; }
+.ss { font-size: 2.1vh; line-height: 2.7vh; max-height: 5.4vh; color: #D9C9B8; white-space: normal; overflow: hidden; }
 .st.idle .sic, .st.idle .sm { color: #A08E86; }
 .st.run { border-color: #E8C9A0; }
 .st.done { border-color: #8FBF9A; }
 .st.done .sic { color: #8FBF9A; }
 button.st { cursor: pointer; }
 button.st:active { background: #4A3A36; }
-#mute { margin-right: 0; flex: 0.9 1 0; }
+#mute { margin-right: 0; flex: 1.05 1 0; }
+#mute .sm { font-size: 2.8vh; }
 #mute.on { background: #C6A27E; background: linear-gradient(135deg, #D8B98F 0%, #A9824F 100%); border-color: #F3E4D0; color: #1E1A1B; }
 #mute.on .sic, #mute.on .sm, #mute.on .ss { color: #1E1A1B; }
+
+/* Fernseher-Bedienung */
+#tvcard { flex: 1.9 1 0; }
+#tvcard .sic { margin-right: 0.6vw; }
+#tvctl { display: none; flex: none; margin-left: 0.6vw; }
+#tvcard.run #tvctl { display: flex; }
+.tb { width: 7.6vh; height: 7.6vh; margin-left: 0.4vw; border: 1px solid #C6A27E; border-radius: 50%; background: #3A2E2C;
+  color: #F8EBDA; font-size: 4.4vh; font-family: inherit; line-height: 1; padding: 0; cursor: pointer; outline: none; }
+.tb:active { background: #8C6B3F; }
+.tb.off { font-size: 2.4vh; }

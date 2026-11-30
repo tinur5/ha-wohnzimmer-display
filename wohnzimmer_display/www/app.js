@@ -309,11 +309,23 @@
     } else if (on) {
       title = tv.attributes.media_title || tv.attributes.app_name || "";
       main = title || "Ist an"; sub = srcName(tv.attributes.source); cls = " run";
+      var vl = num(tv.attributes.volume_level);
+      if (vl !== null) { sub += " · Ton " + Math.round(vl * 100); }
     } else { main = "Aus"; sub = ""; }
     $("tvcard").className = "card st" + cls;
     setText($("tvlab"), lab); setText($("tvmain"), main); setText($("tvsub"), sub);
     setHtml($("tvic"), ICON.tv);
   }
+
+  function tvCall(service, okMsg) {
+    callService("media_player", service, [cfg.tv.entity], function (ok) {
+      if (!ok) { toast("Das hat leider nicht geklappt", true); }
+      else if (okMsg) { toast(okMsg); }
+    });
+  }
+  $("tvup").addEventListener("click", function () { tvCall("volume_up"); });
+  $("tvdown").addEventListener("click", function () { tvCall("volume_down"); });
+  $("tvoff").addEventListener("click", function () { tvCall("turn_off", "Der Fernseher wird ausgeschaltet"); });
 
   // ---------- Alles stumm ----------
   var muteTargets = [], muted = false;
