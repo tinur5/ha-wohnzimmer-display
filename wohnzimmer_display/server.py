@@ -44,10 +44,16 @@ CFG = {
     "heat": {"entity": OPT["heat_entity"]},
     "lights": OPT["lights"],
     "scenes": OPT["scenes"],
+    "laundry": OPT["laundry"],
+    "tv": {"entity": OPT["tv_entity"], "sources": OPT["tv_sources"], "xbox": OPT.get("xbox_entity") or ""},
+    "mute": OPT["mute_players"],
 }
 LIGHTS = {e for g in OPT["lights"] for e in g["entities"]}
 SCENES = {s["entity"] for s in OPT["scenes"]}
-READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"]} | LIGHTS
+MUTE = set(OPT["mute_players"])
+LAUNDRY = {e for l in OPT["laundry"] for e in (l["state_entity"], l["phase_entity"], l["time_entity"])}
+MEDIA = {OPT["tv_entity"]} | ({OPT["xbox_entity"]} if OPT.get("xbox_entity") else set())
+READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"]} | LIGHTS | LAUNDRY | MEDIA | MUTE
 
 
 def entity_list(target):
@@ -80,6 +86,12 @@ def filter_message(m):
         dom, srv = m.get("domain"), m.get("service")
         if dom == "scene" and srv == "turn_on" and all(e in SCENES for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
+        if dom == "media_player" and srv == "volume_mute" and all(e in MUTE for e in ents):
+            d = m.get("service_data")
+            if isinstance(d, dict) and set(d) == {"is_volume_muted"} and isinstance(d["is_volume_muted"], bool):
+                return {"id": i, "type": t, "domain": dom, "service": srv, "service_data": d,
+                        "target": {"entity_id": ents}}
+            return None
         if dom == "homeassistant" and srv == "turn_off" and all(e in LIGHTS for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
     return None

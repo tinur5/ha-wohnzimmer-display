@@ -36,7 +36,10 @@
     rain: svg(CLOUD + '<path d="M22 52l-3 6M33 52l-3 6M44 52l-3 6"/>'),
     snow: svg(CLOUD + '<path d="M22 54h.1M33 54h.1M44 54h.1M27 59h.1M38 59h.1"/>'),
     fog: svg('<path d="M10 22h44M14 32h36M10 42h44M18 52h28"/>'),
-    storm: svg(CLOUD + '<path d="M34 46l-6 9h8l-4 9"/>')
+    storm: svg(CLOUD + '<path d="M34 46l-6 9h8l-4 9"/>'),
+    wash: svg('<rect x="12" y="6" width="40" height="52" rx="5"/><circle cx="32" cy="36" r="13"/><path d="M24 36c3-4 5 4 8 0s5 4 8 0M20 14h4M30 14h14"/>'),
+    mute: svg('<path d="M10 26h10l14-12v36L20 38H10z"/><path d="M42 26l12 12M54 26L42 38"/>'),
+    sound: svg('<path d="M10 26h10l14-12v36L20 38H10z"/><path d="M42 24a12 12 0 0 1 0 16M48 18a20 20 0 0 1 0 28"/>')
   };
   var COND = {
     "sunny": ["Sonnig", "sunny"], "clear-night": ["Klar", "night"],
@@ -59,6 +62,12 @@
     for (i = 0; i < cfg.lights.length; i++) {
       for (j = 0; j < cfg.lights[i].entities.length; j++) { l.push(cfg.lights[i].entities[j]); }
     }
+    for (i = 0; i < cfg.laundry.length; i++) {
+      l.push(cfg.laundry[i].state_entity, cfg.laundry[i].phase_entity, cfg.laundry[i].time_entity);
+    }
+    l.push(cfg.tv.entity);
+    if (cfg.tv.xbox) { l.push(cfg.tv.xbox); }
+    for (i = 0; i < cfg.mute.length; i++) { l.push(cfg.mute[i]); }
     return l;
   }
 
@@ -140,10 +149,11 @@
   }
   function scheduleRetry() { retry++; setTimeout(connect, Math.min(30000, 2000 * retry)); }
 
-  function callService(domain, service, entities, cb) {
-    var id = msgId++;
+  function callService(domain, service, entities, cb, data) {
+    var id = msgId++, msg = { id: id, type: "call_service", domain: domain, service: service, target: { entity_id: entities } };
     pending[id] = cb || function () {};
-    send({ id: id, type: "call_service", domain: domain, service: service, target: { entity_id: entities } });
+    if (data) { msg.service_data = data; }
+    send(msg);
     setTimeout(function () { if (pending[id]) { var f = pending[id]; delete pending[id]; f(false); } }, 8000);
   }
 
@@ -243,7 +253,86 @@
     setHtml($("scenes"), h);
   }
 
-  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWeather(); renderLights(); }
+  // ---------- Waesche ----------
+  function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z]/g, ""); }
+  var PHASE = { wash: "Waschen", prewash: "Vorwäsche", rinse: "Spülen", spin: "Schleudern", drain: "Abpumpen",
+    dry: "Trocknen", cooling: "Abkühlen", anticrease: "Knitterschutz", steam: "Dampf", softening: "Weichspülen",
+    fill: "Wasser füllt ein", heating: "Aufheizen", cooldown: "Abkühlen", rinsehold: "Spülstopp" };
+  function dur(min) {
+    var h = Math.floor(min / 60), m = Math.round(min % 60);
+    if (m === 60) { h++; m = 0; }
+    if (h === 0) { return m + " Min"; }
+    return h + " Std" + (m ? " " + m + " Min" : "");
+  }
+  function renderLaundry() {
+    var i, l, st, ph, tm, s, min, run, done, endD, cls, main, sub, h = "";
+    for (i = 0; i < cfg.laundry.length; i++) {
+      l = cfg.laundry[i];
+      st = S[l.state_entity]; ph = S[l.phase_entity]; tm = S[l.time_entity];
+      s = st ? norm(st.state) : "";
+      min = tm ? num(tm.state) : null;
+      run = s === "running" || s === "delayedstart" || s === "paused";
+      done = s === "endofcycle";
+      if (run) {
+        cls = " run";
+        if (s === "paused") { main = "Pausiert"; }
+        else { main = (ph && PHASE[norm(ph.state)]) || "Läuft"; }
+        if (min !== null && min > 0) {
+          endD = new Date(Date.now() + min * 60000);
+          sub = "fertig " + pad(endD.getHours()) + ":" + pad(endD.getMinutes()) + " · noch " + dur(min);
+        } else { sub = "Zeit wird berechnet"; }
+      } else if (done) {
+        cls = " done"; main = "Fertig"; sub = "Wäsche kann raus";
+      } else {
+        cls = " idle"; main = st ? "Bereit" : "-"; sub = "Läuft gerade nicht";
+      }
+      h += '<div class="card st' + cls + '"><div class="sic">' + ICON.wash + '</div><div class="stx"><div class="sl">' +
+        l.label + '</div><div class="sm">' + main + '</div><div class="ss">' + sub + '</div></div></div>';
+    }
+    setHtml($("laundry"), h);
+  }
+
+  // ---------- Fernseher / Xbox ----------
+  function srcName(src) {
+    var i, ss = cfg.tv.sources || [];
+    for (i = 0; i < ss.length; i++) { if (ss[i].source === src) { return ss[i].name; } }
+    return String(src || "").replace(/^hdmi(\d)$/i, "HDMI $1").replace(/^digital_tv$/i, "TV-Programm");
+  }
+  function renderTv() {
+    var tv = S[cfg.tv.entity], xb = cfg.tv.xbox ? S[cfg.tv.xbox] : null, on, title, main, sub, cls = " idle", lab = "Fernseher";
+    var xbOn = xb && xb.state !== "off" && xb.state !== "unavailable" && xb.state !== "unknown";
+    on = tv && tv.state !== "off" && tv.state !== "unavailable" && tv.state !== "unknown";
+    if (xbOn) {
+      title = xb.attributes.media_title || xb.attributes.app_name || "";
+      lab = "Xbox"; main = title || "Ist an"; sub = on ? "auf dem Fernseher" : ""; cls = " run";
+    } else if (on) {
+      title = tv.attributes.media_title || tv.attributes.app_name || "";
+      main = title || "Ist an"; sub = srcName(tv.attributes.source); cls = " run";
+    } else { main = "Aus"; sub = ""; }
+    $("tvcard").className = "card st" + cls;
+    setText($("tvlab"), lab); setText($("tvmain"), main); setText($("tvsub"), sub);
+    setHtml($("tvic"), ICON.tv);
+  }
+
+  // ---------- Alles stumm ----------
+  var muteTargets = [], muted = false;
+  function renderMute() {
+    var i, st, n = 0, m = 0;
+    muteTargets = [];
+    for (i = 0; i < cfg.mute.length; i++) {
+      st = S[cfg.mute[i]];
+      if (!st || st.state === "unavailable" || st.state === "unknown" || st.state === "off") { continue; }
+      muteTargets.push(cfg.mute[i]); n++;
+      if (st.attributes.is_volume_muted === true) { m++; }
+    }
+    muted = n > 0 && m === n;
+    $("mute").className = "card st" + (muted ? " on" : "");
+    setHtml($("muteic"), muted ? ICON.mute : ICON.sound);
+    setText($("mutemain"), muted ? "Stumm" : "Alles stumm");
+    setText($("mutesub"), muted ? "Antippen = Ton an" : "Antippen = Ton aus");
+  }
+
+  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWeather(); renderLights(); renderLaundry(); renderTv(); renderMute(); }
 
   // ---------- Bedienung ----------
   function toast(msg, err) {
@@ -279,6 +368,15 @@
     });
   });
 
+  $("mute").addEventListener("click", function () {
+    if (muteTargets.length === 0) { toast("Gerade ist nichts an, das stumm geschaltet werden kann"); return; }
+    var want = !muted;
+    callService("media_player", "volume_mute", muteTargets, function (ok) {
+      if (ok) { toast(want ? "Alles ist stumm" : "Der Ton ist wieder an"); }
+      else { toast("Das hat leider nicht geklappt", true); }
+    }, { is_volume_muted: want });
+  });
+
   // Beim Antippen eines gedimmten Bildschirms wird er fuer 30 s wieder hell
   document.addEventListener("click", function () { undimUntil = Date.now() + 30000; tick(); }, true);
 
@@ -309,8 +407,11 @@
   // ---------- Start ----------
   renderScenes();
   renderLights();
+  renderLaundry();
+  renderTv();
+  renderMute();
   tick();
-  setInterval(tick, 10000);
+  setInterval(function () { tick(); renderLaundry(); }, 10000);
   setInterval(pixelShift, 5 * 60 * 1000);
   setInterval(function () { var d = new Date(); if (d.getHours() === 4 && d.getMinutes() === 0) { location.reload(); } }, 60000);
   setConnected(false, "Einen Moment bitte – Verbindung wird hergestellt …");

@@ -1,5 +1,5 @@
 name: "Wohnzimmer-Display"
-version: "1.0.0"
+version: "1.1.0"
 slug: "wohnzimmer_display"
 description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen) für das Samsung-Display bereit."
 arch: [aarch64, amd64, armv7]
@@ -39,6 +39,19 @@ options:
       entities: ["switch.waschkuche_graf_licht"]
     - label: "Keller"
       entities: ["switch.keller_licht"]
+  laundry:
+    - label: "Waschmaschine"
+      state_entity: "sensor.electrolux_waschmaschine_graf_appliancestate"
+      phase_entity: "sensor.electrolux_waschmaschine_graf_cyclephase"
+      time_entity: "sensor.electrolux_waschmaschine_graf_timetoend"
+    - label: "Waschtrockner"
+      state_entity: "sensor.electrolux_waschtrockner_graf_appliancestate"
+      phase_entity: "sensor.electrolux_waschtrockner_graf_cyclephase"
+      time_entity: "sensor.electrolux_waschtrockner_graf_timetoend"
+  tv_entity: "media_player.65_the_frame"
+  tv_sources: []
+  xbox_entity: ""
+  mute_players: ["media_player.65_the_frame", "media_player.uberall"]
   scenes:
     - {entity: "scene.fernsehen", label: "Fernsehen", icon: "tv"}
     - {entity: "scene.essen", label: "Essen", icon: "essen"}
@@ -57,6 +70,17 @@ schema:
   lights:
     - label: str
       entities: [str]
+  laundry:
+    - label: str
+      state_entity: str
+      phase_entity: str
+      time_entity: str
+  tv_entity: str
+  tv_sources:
+    - source: str
+      name: str
+  xbox_entity: str?
+  mute_players: [str]
   scenes:
     - entity: str
       label: str
