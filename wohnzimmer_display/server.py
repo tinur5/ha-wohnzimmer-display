@@ -323,6 +323,11 @@ async def handle(reader, writer):
         if len(parts) < 2 or parts[0] != "GET":
             return await respond(writer, "405 Method Not Allowed", b"nur GET")
         path = urlsplit(parts[1]).path
+        peer = writer.get_extra_info("peername")
+        if path.lower().startswith("/app") or path.lower().endswith((".xml", ".wgt")):
+            log("Display-Abruf:", path, "von", peer[0] if peer else "?")
+            path = path.lower() if path.lower().startswith("/app") or path.lower() in ("/sssp_config.xml", "/hakiosk.wgt") else path
+            path = {"/hakiosk.wgt": "/HAKiosk.wgt", "/app/hakiosk.wgt": "/app/HAKiosk.wgt"}.get(path, path)
         hdr = {}
         for ln in lines[1:]:
             if ":" in ln:
@@ -341,7 +346,7 @@ async def handle(reader, writer):
             size = len(build_wgt(base_url_from(hdr)))
             body = ('<?xml version="1.0" encoding="UTF-8"?>\n<widget>\n  <ver>1.0.0</ver>\n  <size>%d</size>\n'
                     '  <widgetname>HAKiosk</widgetname>\n</widget>\n' % size).encode("utf-8")
-            return await respond(writer, "200 OK", body, "application/xml")
+            return await respond(writer, "200 OK", body, "text/xml")
 
         if path in ("/app/HAKiosk.wgt", "/HAKiosk.wgt"):
             return await respond(writer, "200 OK", build_wgt(base_url_from(hdr)), "application/octet-stream")
