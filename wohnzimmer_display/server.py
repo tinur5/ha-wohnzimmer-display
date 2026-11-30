@@ -117,14 +117,14 @@ VERSION = calc_version()
 # Die App besteht nur aus einer Weiterleitung auf diese Seite. Sie wird passend zur Adresse gebaut, unter der
 # das Display den Server erreicht.
 WGT_CONFIG = """<?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://example.com/HAKiosk" version="1.0.0" viewmodes="maximized">
-  <tizen:application id="HAKiosk001.HAKiosk" package="HAKiosk001" required_version="2.3"/>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://example.com/HomeKiosk" version="1.0.0" viewmodes="maximized">
+  <tizen:application id="HomeKiosk1.HomeKiosk" package="HomeKiosk1" required_version="2.3"/>
   <content src="index.html"/>
   <feature name="http://tizen.org/feature/screen.size.all"/>
   <icon src="icon.png"/>
   <access origin="*" subdomains="true"/>
   <tizen:allow-navigation>*</tizen:allow-navigation>
-  <name>HAKiosk</name>
+  <name>HomeKiosk</name>
   <tizen:profile name="tv-samsung"/>
   <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto"/>
 </widget>
@@ -139,9 +139,10 @@ body{padding-top:44vh}</style></head><body>Einen Moment bitte …
 def build_wgt(base_url):
     """Gibt die .wgt-Datei (zip) fuer die angegebene Basisadresse zurueck. Immer gleich fuer gleiche Adresse."""
     buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        files = [("config.xml", WGT_CONFIG.encode("utf-8")),
-                 ("index.html", WGT_INDEX.replace("__URL__", base_url).encode("utf-8"))]
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        page = WGT_INDEX.replace("__URL__", base_url).encode("utf-8")
+        page += b"<!--" + b" " * max(0, 700 - len(page) - 7) + b"-->"   # feste Laenge -> feste Paketgroesse
+        files = [("config.xml", WGT_CONFIG.encode("utf-8")), ("index.html", page)]
         try:
             with open(os.path.join(WWW, "icon.png"), "rb") as f:
                 files.append(("icon.png", f.read()))
@@ -149,7 +150,7 @@ def build_wgt(base_url):
             pass
         for name, data in files:
             zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
-            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.compress_type = zipfile.ZIP_STORED
             zi.external_attr = 0o644 << 16
             z.writestr(zi, data)
     return buf.getvalue()
@@ -337,8 +338,8 @@ async def handle(reader, writer):
             log("Display-Abruf:", path, "von", peer[0] if peer else "?")
             lp = path.lower()
             # Das Display haengt an die eingegebene Adresse teils selbst "sssp_config.xml" bzw. den Paketnamen an.
-            if lp.startswith("/app") or lp in ("/sssp_config.xml", "/hakiosk.wgt"):
-                path = "/app/HAKiosk.wgt" if lp.endswith(".wgt") else "/app/sssp_config.xml"
+            if lp.startswith("/app") or lp in ("/sssp_config.xml", "/homekiosk.wgt"):
+                path = "/app/HomeKiosk.wgt" if lp.endswith(".wgt") else "/app/sssp_config.xml"
         hdr = {}
         for ln in lines[1:]:
             if ":" in ln:
@@ -356,10 +357,10 @@ async def handle(reader, writer):
         if path in ("/app", "/app/", "/app/sssp_config.xml", "/sssp_config.xml"):
             size = len(build_wgt(base_url_from(hdr)))
             body = ('<?xml version="1.0" encoding="UTF-8"?>\n<widget>\n  <ver>1.0.0</ver>\n  <size>%d</size>\n'
-                    '  <widgetname>HAKiosk</widgetname>\n</widget>\n' % size).encode("utf-8")
+                    '  <widgetname>HomeKiosk</widgetname>\n</widget>\n' % size).encode("utf-8")
             return await respond(writer, "200 OK", body, "text/xml")
 
-        if path in ("/app/HAKiosk.wgt", "/HAKiosk.wgt"):
+        if path in ("/app/HomeKiosk.wgt", "/HomeKiosk.wgt"):
             return await respond(writer, "200 OK", build_wgt(base_url_from(hdr)), "application/octet-stream")
 
         if path == "/version":
