@@ -173,7 +173,31 @@
     var st = S[cfg.temp.entity], cur = st ? num(st.attributes.current_temperature) : null,
         tgt = st ? num(st.attributes.temperature) : null;
     setText($("tempVal"), cur === null ? "-" : fmt(cur, 1) + "°");
+    if (tempPending !== null) { return; }
     setText($("tempSub"), tgt !== null ? "Wunsch " + fmt(tgt, tgt % 1 === 0 ? 0 : 1) + "°" : (cfg.temp.sub || ""));
+  }
+
+  var tempPending = null, tempTimer = null;
+  function tempStep(dir) {
+    var st = S[cfg.temp.entity];
+    if (!st) { return; }
+    var a = st.attributes, step = num(a.target_temp_step) || 0.5,
+        lo = Math.max(num(a.min_temp) || 5, 5), hi = Math.min(num(a.max_temp) || 30, 30),
+        base = tempPending !== null ? tempPending : num(a.temperature);
+    if (base === null) { return; }
+    var n = Math.round((base + dir * step) / step) * step;
+    n = Math.max(lo, Math.min(hi, n));
+    tempPending = n;
+    setText($("tempSub"), "Wunsch " + fmt(n, n % 1 === 0 ? 0 : 1) + "°");
+    if (tempTimer) { clearTimeout(tempTimer); }
+    tempTimer = setTimeout(function () {
+      var v = tempPending; tempTimer = null;
+      callService("climate", "set_temperature", [cfg.temp.entity], function (ok) {
+        tempPending = null;
+        if (ok === false) { toast("Temperatur konnte nicht gesetzt werden", true); renderTemp(); }
+        else { toast("Wunschtemperatur " + fmt(v, v % 1 === 0 ? 0 : 1) + "°"); }
+      }, { temperature: v });
+    }, 700);
   }
 
   function renderPower() {
@@ -323,6 +347,8 @@
       else if (okMsg) { toast(okMsg); }
     });
   }
+  $("tempDown").addEventListener("click", function () { tempStep(-1); });
+  $("tempUp").addEventListener("click", function () { tempStep(1); });
   $("tvup").addEventListener("click", function () { tvCall("volume_up"); });
   $("tvdown").addEventListener("click", function () { tvCall("volume_down"); });
   $("tvoff").addEventListener("click", function () { tvCall("turn_off", "Der Fernseher wird ausgeschaltet"); });

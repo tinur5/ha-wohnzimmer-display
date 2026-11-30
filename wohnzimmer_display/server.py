@@ -95,6 +95,13 @@ def filter_message(m):
                 return {"id": i, "type": t, "domain": dom, "service": srv, "service_data": d,
                         "target": {"entity_id": ents}}
             return None
+        if dom == "climate" and srv == "set_temperature" and ents == [OPT["temp_entity"]]:
+            d = m.get("service_data")
+            if isinstance(d, dict) and set(d) == {"temperature"} and not isinstance(d["temperature"], bool) \
+                    and isinstance(d["temperature"], (int, float)) and 5 <= d["temperature"] <= 30:
+                return {"id": i, "type": t, "domain": dom, "service": srv,
+                        "service_data": {"temperature": float(d["temperature"])}, "target": {"entity_id": ents}}
+            return None
         if dom == "homeassistant" and srv == "turn_off" and all(e in LIGHTS for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
     return None
