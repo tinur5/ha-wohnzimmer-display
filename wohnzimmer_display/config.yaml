@@ -1,5 +1,5 @@
 name: "Wohnzimmer-Display"
-version: "1.3.2"
+version: "1.3.3"
 slug: "wohnzimmer_display"
 description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen) für das Samsung-Display bereit."
 arch: [aarch64, amd64, armv7]

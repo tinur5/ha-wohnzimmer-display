@@ -118,12 +118,14 @@ VERSION = calc_version()
 # das Display den Server erreicht.
 WGT_CONFIG = """<?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://example.com/HAKiosk" version="1.0.0" viewmodes="maximized">
-  <tizen:application id="HAKiosk01.HAKiosk" package="HAKiosk01" required_version="4.0"/>
+  <tizen:application id="HAKiosk001.HAKiosk" package="HAKiosk001" required_version="2.3"/>
   <content src="index.html"/>
   <feature name="http://tizen.org/feature/screen.size.all"/>
+  <icon src="icon.png"/>
   <access origin="*" subdomains="true"/>
   <tizen:allow-navigation>*</tizen:allow-navigation>
   <name>HAKiosk</name>
+  <tizen:profile name="tv-samsung"/>
   <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto"/>
 </widget>
 """
@@ -138,11 +140,18 @@ def build_wgt(base_url):
     """Gibt die .wgt-Datei (zip) fuer die angegebene Basisadresse zurueck. Immer gleich fuer gleiche Adresse."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, text in (("config.xml", WGT_CONFIG), ("index.html", WGT_INDEX.replace("__URL__", base_url))):
+        files = [("config.xml", WGT_CONFIG.encode("utf-8")),
+                 ("index.html", WGT_INDEX.replace("__URL__", base_url).encode("utf-8"))]
+        try:
+            with open(os.path.join(WWW, "icon.png"), "rb") as f:
+                files.append(("icon.png", f.read()))
+        except OSError:
+            pass
+        for name, data in files:
             zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
-            z.writestr(zi, text.encode("utf-8"))
+            z.writestr(zi, data)
     return buf.getvalue()
 
 
