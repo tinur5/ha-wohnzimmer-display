@@ -248,7 +248,8 @@
     for (i = 0; i < cfg.scenes.length; i++) {
       s = cfg.scenes[i];
       h += '<button class="scene' + (activeScene === i ? " on" : "") + '" data-i="' + i + '">' + ICON[s.icon] +
-        '<span class="n">' + s.label + '</span><span class="c">' + (activeScene === i ? "Eingestellt" : "") + '</span></button>';
+        '<span class="n">' + s.label + '</span><span class="d">' + (s.desc || "") + '</span><span class="c">' +
+        (activeScene === i ? "Eingestellt" : "") + '</span></button>';
     }
     setHtml($("scenes"), h);
   }

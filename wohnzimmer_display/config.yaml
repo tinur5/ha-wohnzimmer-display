@@ -1,5 +1,5 @@
 name: "Wohnzimmer-Display"
-version: "1.4.0"
+version: "1.4.1"
 slug: "wohnzimmer_display"
 description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen) für das Samsung-Display bereit."
 arch: [aarch64, amd64, armv7]
@@ -53,11 +53,11 @@ options:
   xbox_entity: ""
   mute_players: ["media_player.65_the_frame", "media_player.uberall"]
   scenes:
-    - {entity: "scene.fernsehen", label: "Fernsehen", icon: "tv"}
-    - {entity: "scene.essen", label: "Essen", icon: "essen"}
-    - {entity: "scene.kochen", label: "Kochen", icon: "kochen"}
-    - {entity: "scene.spielen", label: "Spielen", icon: "spielen"}
-    - {entity: "scene.hausaufgaben", label: "Hausaufgaben", icon: "hausaufgaben"}
+    - {entity: "scene.fernsehen", label: "Fernsehen", icon: "tv", desc: "Küchenlichter aus"}
+    - {entity: "scene.essen", label: "Essen", icon: "essen", desc: "Küchenlicht an, Arbeitsfläche aus"}
+    - {entity: "scene.kochen", label: "Kochen", icon: "kochen", desc: "Küchenlicht und Arbeitsfläche an"}
+    - {entity: "scene.spielen", label: "Spielen", icon: "spielen", desc: "Küchenlicht und Arbeitsfläche an"}
+    - {entity: "scene.hausaufgaben", label: "Hausaufgaben", icon: "hausaufgaben", desc: "Küchenlicht und Arbeitsfläche an"}
 schema:
   night_enabled: bool
   night_from: int(0,23)
@@ -85,3 +85,4 @@ schema:
     - entity: str
       label: str
       icon: str
+      desc: str?

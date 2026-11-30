@@ -76,8 +76,10 @@ body.offline #banner { display: block; }
   box-sizing: border-box; background: #2A2220; border: 1px solid rgba(198,162,126,.6); border-radius: 2.6vh;
   color: #F3E4D0; font-family: inherit; cursor: pointer; outline: none; padding: 0; }
 .scene:last-child { margin-right: 0; }
-.scene svg { width: 8vh; height: 8vh; color: #E8C9A0; }
+.scene svg { width: 7vh; height: 7vh; color: #E8C9A0; }
 .scene .n { font-size: 3.4vh; margin-top: 0.6vh; letter-spacing: .02em; }
+.scene .d { font-size: 2.1vh; line-height: 2.7vh; height: 5.4vh; margin-top: 0.4vh; padding: 0 0.8vw; text-align: center; color: #D9C9B8; overflow: hidden; }
+.scene.on .d { color: #3A2E2C; }
 .scene .c { font-size: 2.1vh; height: 2.6vh; color: #1E1A1B; }
 .scene:active { background: #4A3A36; }
 .scene.on { background: #C6A27E; background: linear-gradient(135deg, #D8B98F 0%, #A9824F 100%); border-color: #F3E4D0; color: #1E1A1B; }
