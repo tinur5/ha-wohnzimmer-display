@@ -8,6 +8,7 @@ Das Display bekommt KEIN Token. Dieser Server meldet sich selbst bei Home Assist
   - den Musik-Player (z. B. Alexa in der Kueche) anzeigen und Zurueck / Pause / Weiter / Leiser / Lauter
   - die konfigurierten Szenen starten
   - die konfigurierten Lichter ausschalten
+  - Kinder-allein-Modus ein/aus und den Rufknopf druecken (zwei Hilfsschalter)
 Alles andere wird abgelehnt. Nur Python-Standardbibliothek, keine Pakete noetig.
 """
 import asyncio
@@ -39,6 +40,11 @@ with open(OPTIONS_PATH, encoding="utf-8") as f:
 MUSIC_ENTITY = OPT["music_entity"] if "music_entity" in OPT else "media_player.kuche"
 MUSIC_ENTITY = MUSIC_ENTITY or ""
 
+# Kinder-allein-Modus (Hilfsschalter in Home Assistant); fehlt die Option, gelten diese Namen
+KIDS_MODE = OPT["kids_mode_entity"] if "kids_mode_entity" in OPT else "input_boolean.kinder_allein"
+KIDS_BTN = OPT["kids_button_entity"] if "kids_button_entity" in OPT else "input_boolean.kinder_rufknopf"
+KIDS_MODE, KIDS_BTN = KIDS_MODE or "", KIDS_BTN or ""
+
 CFG = {
     "url": "",            # leer = gleicher Server wie die Seite
     "token": "proxy",     # Platzhalter, wird nicht benutzt
@@ -53,14 +59,16 @@ CFG = {
     "tv": {"entity": OPT["tv_entity"], "sources": OPT["tv_sources"], "xbox": OPT.get("xbox_entity") or ""},
     "mute": OPT["mute_players"],
     "music": {"entity": MUSIC_ENTITY},
+    "kids": {"mode": KIDS_MODE, "button": KIDS_BTN},
 }
 LIGHTS = {e for g in OPT["lights"] for e in g["entities"]}
 SCENES = {s["entity"] for s in OPT["scenes"]}
 MUSIC = {MUSIC_ENTITY} if MUSIC_ENTITY else set()
+KIDS = {e for e in (KIDS_MODE, KIDS_BTN) if e}
 MUTE = set(OPT["mute_players"]) | MUSIC   # "Alles stumm" gilt auch fuer die Musik
 LAUNDRY = {e for l in OPT["laundry"] for e in (l["state_entity"], l["phase_entity"], l["time_entity"])}
 MEDIA = {OPT["tv_entity"]} | ({OPT["xbox_entity"]} if OPT.get("xbox_entity") else set())
-READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"]} | LIGHTS | LAUNDRY | MEDIA | MUTE | MUSIC
+READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"]} | LIGHTS | LAUNDRY | MEDIA | MUTE | MUSIC | KIDS
 
 
 def entity_list(target):
@@ -95,6 +103,10 @@ def filter_message(m):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
         if dom == "media_player" and srv in ("turn_off", "volume_up", "volume_down") and \
                 all(e == OPT["tv_entity"] for e in ents):
+            return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
+        if dom == "input_boolean" and KIDS_BTN and srv == "turn_on" and ents == [KIDS_BTN]:
+            return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
+        if dom == "input_boolean" and KIDS_MODE and srv in ("turn_on", "turn_off") and ents == [KIDS_MODE]:
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
         if dom == "media_player" and MUSIC_ENTITY and \
                 srv in ("media_play", "media_pause", "media_next_track", "media_previous_track", "volume_up", "volume_down") \

@@ -1,5 +1,5 @@
 name: "Wohnzimmer-Display"
-version: "1.9.0"
+version: "1.10.0"
 slug: "wohnzimmer_display"
 description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen) für das Samsung-Display bereit."
 arch: [aarch64, amd64, armv7]
@@ -53,6 +53,8 @@ options:
   xbox_entity: ""
   mute_players: ["media_player.65_the_frame", "media_player.uberall"]
   music_entity: "media_player.kuche"
+  kids_mode_entity: "input_boolean.kinder_allein"
+  kids_button_entity: "input_boolean.kinder_rufknopf"
   scenes:
     - {entity: "scene.fernsehen", label: "Fernsehen", icon: "tv", desc: "Küchenlichter aus"}
     - {entity: "scene.essen", label: "Essen", icon: "essen", desc: "Küchenlicht an, Arbeitsfläche aus"}
@@ -83,6 +85,8 @@ schema:
   xbox_entity: str?
   mute_players: [str]
   music_entity: str?
+  kids_mode_entity: str?
+  kids_button_entity: str?
   scenes:
     - entity: str
       label: str

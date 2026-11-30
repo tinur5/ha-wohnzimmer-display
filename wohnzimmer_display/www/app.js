@@ -74,6 +74,8 @@
     if (cfg.tv.xbox) { l.push(cfg.tv.xbox); }
     for (i = 0; i < cfg.mute.length; i++) { l.push(cfg.mute[i]); }
     if (cfg.music && cfg.music.entity) { l.push(cfg.music.entity); }
+    if (cfg.kids && cfg.kids.mode) { l.push(cfg.kids.mode); }
+    if (cfg.kids && cfg.kids.button) { l.push(cfg.kids.button); }
     return l;
   }
 
@@ -391,6 +393,50 @@
   $("mup").addEventListener("click", function () { musicCall("volume_up"); });
   $("mdown").addEventListener("click", function () { musicCall("volume_down"); });
 
+  // ---------- Kinder allein: grosser roter Knopf; Beenden nur durch 3 Sekunden Halten ----------
+  var kidsOn = false, kidsHoldTimer = null;
+  function kidsEnt(k) { return cfg.kids && cfg.kids[k] ? S[cfg.kids[k]] : null; }
+  function renderKids() {
+    var m = kidsEnt("mode"), b = kidsEnt("button"), on = !!m && m.state === "on", sent = !!b && b.state === "on", cls;
+    kidsOn = on;
+    cls = on ? "" : "hidden";
+    if ($("kids").className !== cls) { $("kids").className = cls; }
+    $("kidsOn").style.display = cfg.kids && cfg.kids.mode && m ? "" : "none";
+    if (!on) { return; }
+    $("kidsBtn").className = sent ? "sent" : "";
+    setText($("kidsBtnT"), sent ? "Papa wurde benachrichtigt" : "Papa rufen");
+    setText($("kidsTitle"), sent ? "Alles gut!" : "Brauchst du Hilfe?");
+    setText($("kidsMsg"), sent ? "Er meldet sich gleich bei euch." : "Drück auf den roten Knopf.");
+  }
+  $("kidsOn").addEventListener("click", function () {
+    callService("input_boolean", "turn_on", [cfg.kids.mode], function (ok) {
+      if (ok) { toast("Kinder-allein-Modus ist an"); } else { toast("Das hat leider nicht geklappt", true); }
+    });
+  });
+  $("kidsBtn").addEventListener("click", function () {
+    var b = kidsEnt("button");
+    if (b && b.state === "on") { return; }
+    callService("input_boolean", "turn_on", [cfg.kids.button], function (ok) {
+      if (!ok) { setText($("kidsMsg"), "Das hat nicht geklappt. Ruf bitte laut nach Papa oder Mama."); }
+    });
+  });
+  function kidsHoldStart() {
+    kidsHoldStop();
+    $("kidsExit").className = "hold";
+    kidsHoldTimer = setTimeout(function () {
+      kidsHoldTimer = null; $("kidsExit").className = "";
+      callService("input_boolean", "turn_off", [cfg.kids.mode], function (ok) {
+        toast(ok ? "Kinder-allein-Modus ist aus" : "Das hat leider nicht geklappt", !ok);
+      });
+    }, 3000);
+  }
+  function kidsHoldStop() {
+    if (kidsHoldTimer) { clearTimeout(kidsHoldTimer); kidsHoldTimer = null; }
+    $("kidsExit").className = "";
+  }
+  ["touchstart", "mousedown"].forEach(function (n) { $("kidsExit").addEventListener(n, kidsHoldStart); });
+  ["touchend", "touchcancel", "mouseup", "mouseleave"].forEach(function (n) { $("kidsExit").addEventListener(n, kidsHoldStop); });
+
   // ---------- Alles stumm ----------
   var muteTargets = [], muted = false;
   function renderMute() {
@@ -411,7 +457,7 @@
     setText($("mutesub"), muted ? "Antippen = Ton an" : "Antippen = Ton aus");
   }
 
-  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWeather(); renderLights(); renderLaundry(); renderTv(); renderMusic(); renderMute(); }
+  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWeather(); renderLights(); renderLaundry(); renderTv(); renderMusic(); renderKids(); renderMute(); }
 
   // ---------- Bedienung ----------
   function toast(msg, err) {
@@ -508,6 +554,7 @@
   renderLaundry();
   renderTv();
   renderMusic();
+  renderKids();
   renderMute();
   tick();
   setInterval(function () { tick(); renderLaundry(); }, 10000);
