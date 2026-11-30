@@ -404,6 +404,10 @@
     s.style.top = (Math.floor(Math.random() * 9) - 4) + "px";
   }
 
+  // Kiosk: kein Kontextmenue, kein Zoomen per Geste
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+
   // ---------- Selbst-Aktualisierung: laedt neu, sobald die App eine neue Version ausliefert ----------
   var myVersion = null;
   function checkVersion() {

@@ -1,6 +1,6 @@
 /* Dunkel, warm, champagner-gold (Farben angelehnt an Beyond Beauty).
    Bewusst einfach: Flexbox, keine Animationen, keine Schatten -> schont die CPU. */
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+html, body { touch-action: manipulation; margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   background: #1E1A1B; background: linear-gradient(160deg, #1E1A1B 0%, #33292A 100%);
   color: #F3E4D0; font-family: "Helvetica Neue", Arial, sans-serif;
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
