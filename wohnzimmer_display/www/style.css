@@ -106,6 +106,9 @@ body.offline #banner { display: block; }
 .st.run { border-color: #E2D6C0; }
 .st.done { border-color: #9CD0B2; }
 .st.done .sic { color: #9CD0B2; }
+.st.hidden { display: none; }
+#music { flex: 1.5 1 0; }
+#music .sm { text-overflow: ellipsis; }
 button.st { cursor: pointer; }
 button.st:active { background: #2F6A5E; }
 #mute { margin-right: 0; flex: 1.05 1 0; }

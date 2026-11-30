@@ -5,6 +5,7 @@ Das Display bekommt KEIN Token. Dieser Server meldet sich selbst bei Home Assist
 (Supervisor-Token) und leitet nur das weiter, was die Seite braucht:
   - Zustaende der konfigurierten Entitaeten lesen
   - Wettervorschau lesen
+  - was der Musik-Player (z. B. Alexa in der Kueche) gerade spielt (nur lesen)
   - die konfigurierten Szenen starten
   - die konfigurierten Lichter ausschalten
 Alles andere wird abgelehnt. Nur Python-Standardbibliothek, keine Pakete noetig.
@@ -47,13 +48,15 @@ CFG = {
     "laundry": OPT["laundry"],
     "tv": {"entity": OPT["tv_entity"], "sources": OPT["tv_sources"], "xbox": OPT.get("xbox_entity") or ""},
     "mute": OPT["mute_players"],
+    "music": {"entity": OPT.get("music_entity") or ""},
 }
 LIGHTS = {e for g in OPT["lights"] for e in g["entities"]}
 SCENES = {s["entity"] for s in OPT["scenes"]}
 MUTE = set(OPT["mute_players"])
 LAUNDRY = {e for l in OPT["laundry"] for e in (l["state_entity"], l["phase_entity"], l["time_entity"])}
 MEDIA = {OPT["tv_entity"]} | ({OPT["xbox_entity"]} if OPT.get("xbox_entity") else set())
-READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"]} | LIGHTS | LAUNDRY | MEDIA | MUTE
+MUSIC = {OPT["music_entity"]} if OPT.get("music_entity") else set()
+READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"]} | LIGHTS | LAUNDRY | MEDIA | MUTE | MUSIC
 
 
 def entity_list(target):

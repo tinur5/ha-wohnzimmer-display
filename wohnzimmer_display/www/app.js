@@ -39,6 +39,7 @@
     storm: svg(CLOUD + '<path d="M34 46l-6 9h8l-4 9"/>'),
     wash: svg('<rect x="12" y="6" width="40" height="52" rx="5"/><circle cx="32" cy="36" r="13"/><path d="M24 36c3-4 5 4 8 0s5 4 8 0M20 14h4M30 14h14"/>'),
     mute: svg('<path d="M10 26h10l14-12v36L20 38H10z"/><path d="M42 26l12 12M54 26L42 38"/>'),
+    music: svg('<path d="M24 46V14l26-6v32"/><circle cx="17" cy="46" r="7"/><circle cx="43" cy="40" r="7"/>'),
     sound: svg('<path d="M10 26h10l14-12v36L20 38H10z"/><path d="M42 24a12 12 0 0 1 0 16M48 18a20 20 0 0 1 0 28"/>')
   };
   var COND = {
@@ -68,6 +69,7 @@
     l.push(cfg.tv.entity);
     if (cfg.tv.xbox) { l.push(cfg.tv.xbox); }
     for (i = 0; i < cfg.mute.length; i++) { l.push(cfg.mute[i]); }
+    if (cfg.music && cfg.music.entity) { l.push(cfg.music.entity); }
     return l;
   }
 
@@ -353,6 +355,22 @@
   $("tvdown").addEventListener("click", function () { tvCall("volume_down"); });
   $("tvoff").addEventListener("click", function () { tvCall("turn_off", "Der Fernseher wird ausgeschaltet"); });
 
+  // ---------- Musik (Alexa in der Kueche): nur Anzeige, erscheint nur bei laufender oder pausierter Wiedergabe ----------
+  function renderMusic() {
+    var el = $("music"), st = cfg.music && cfg.music.entity ? S[cfg.music.entity] : null, a, title, artist, paused, cls;
+    paused = st && st.state === "paused";
+    cls = "card st" + (st && (st.state === "playing" || paused) ? " run" : " hidden");
+    if (el.className !== cls) { el.className = cls; }
+    if (cls.indexOf("hidden") !== -1) { return; }
+    a = st.attributes;
+    title = a.media_title || a.app_name || "";
+    artist = a.media_artist || "";
+    setHtml($("musicic"), ICON.music);
+    setText($("musiclab"), paused ? "Musik · pausiert" : "Musik in der Küche");
+    setText($("musicmain"), title || "Läuft");
+    setText($("musicsub"), artist);
+  }
+
   // ---------- Alles stumm ----------
   var muteTargets = [], muted = false;
   function renderMute() {
@@ -371,7 +389,7 @@
     setText($("mutesub"), muted ? "Antippen = Ton an" : "Antippen = Ton aus");
   }
 
-  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWeather(); renderLights(); renderLaundry(); renderTv(); renderMute(); }
+  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWeather(); renderLights(); renderLaundry(); renderTv(); renderMusic(); renderMute(); }
 
   // ---------- Bedienung ----------
   function toast(msg, err) {
@@ -467,6 +485,7 @@
   renderLights();
   renderLaundry();
   renderTv();
+  renderMusic();
   renderMute();
   tick();
   setInterval(function () { tick(); renderLaundry(); }, 10000);
