@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zuhause</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="shift">
+  <div id="banner"></div>
+
+  <div id="top">
+    <div id="left">
+      <div id="greeting"></div>
+      <div id="clock"></div>
+      <div id="date"></div>
+      <div id="weather" class="card">
+        <div id="wnow">
+          <div id="wicon"></div>
+          <div id="wtemp"></div>
+          <div id="wtext"><div id="wcond"></div><div id="wlabel">Draussen</div></div>
+        </div>
+        <div id="fc"></div>
+      </div>
+    </div>
+
+    <div id="right">
+      <div id="infos">
+        <div class="card info">
+          <div class="lab">Temperatur</div>
+          <div class="val" id="tempVal">-</div>
+          <div class="sub" id="tempSub"></div>
+        </div>
+        <div class="card info">
+          <div class="lab">Strom</div>
+          <div class="val" id="powVal">-</div>
+          <div class="sub"><span class="dot" id="powDot"></span><span id="powSub"></span></div>
+        </div>
+        <div class="card info">
+          <div class="lab">Heizung</div>
+          <div class="val" id="heatVal">-</div>
+          <div class="sub"><span class="dot" id="heatDot"></span><span id="heatSub"></span></div>
+        </div>
+      </div>
+
+      <div id="lights" class="card">
+        <div id="lhead"><span id="ltitle">Lichter</span><span id="lhint"></span></div>
+        <div id="chips"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bottom">
+    <div id="stitle">Stimmung wählen</div>
+    <div id="scenes"></div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+<script charset="utf-8" src="config.js"></script>
+<script charset="utf-8" src="app.js"></script>
+</body>
+</html>

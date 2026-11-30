@@ -1,0 +1,318 @@
+// Wohnzimmer-Display. Bewusst ES5 (alter Tizen-Browser, Chromium ~56).
+(function () {
+  "use strict";
+  var cfg = window.KIOSK_CONFIG;
+  var S = {};                 // Zustaende: entity_id -> {state, attributes}
+  var ws = null, retry = 0, msgId = 1, pending = {};
+  var idSub = 0, idFc = 0, pingTimer = null, pongTimer = null;
+  var forecast = [], connected = false;
+  var activeScene = null, activeAt = 0, activeKey = null;
+  var undimUntil = 0, toastTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function setText(el, t) { if (el._t !== t) { el._t = t; el.textContent = t; } }
+  function setHtml(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
+  function num(x) { var n = parseFloat(x); return isNaN(n) ? null : n; }
+  function fmt(n, d) { return n.toFixed(d).replace(".", ","); }
+
+  // ---------- Symbole (einfache Linien-SVGs) ----------
+  function svg(inner) {
+    return '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
+  }
+  var CLOUD = '<path d="M20 46a10 10 0 0 1 0-20 14 14 0 0 1 27 3 9 9 0 0 1-2 17z"/>';
+  var ICON = {
+    tv: svg('<rect x="8" y="12" width="48" height="32" rx="4"/><path d="M24 54h16M32 44v10"/>'),
+    essen: svg('<circle cx="34" cy="32" r="15"/><circle cx="34" cy="32" r="8"/><path d="M8 12v14M13 12v14M18 12v14M8 26h10M13 26v28"/><path d="M58 14c-5 5-6 13-5 22h5zM58 36v18"/>'),
+    kochen: svg('<path d="M12 30h40v14a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8z"/><path d="M6 30h52M22 22c0-4 4-5 4-10M34 22c0-4 4-5 4-10M46 22c0-4 4-5 4-10"/>'),
+    spielen: svg('<rect x="10" y="10" width="44" height="44" rx="9"/><circle cx="23" cy="23" r="2.5"/><circle cx="41" cy="23" r="2.5"/><circle cx="32" cy="32" r="2.5"/><circle cx="23" cy="41" r="2.5"/><circle cx="41" cy="41" r="2.5"/>'),
+    hausaufgaben: svg('<path d="M10 54l4-14L42 12l10 10-28 28z"/><path d="M36 18l10 10M10 54l10-4"/>'),
+    bulb: svg('<path d="M32 8a16 16 0 0 0-9 29c2 2 3 4 3 7h12c0-3 1-5 3-7A16 16 0 0 0 32 8z"/><path d="M26 52h12M28 58h8"/>'),
+    check: svg('<circle cx="32" cy="32" r="24"/><path d="M20 33l8 8 16-17"/>'),
+    sunny: svg('<circle cx="32" cy="32" r="10"/><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M49 15l-4 4M19 45l-4 4"/>'),
+    night: svg('<path d="M46 40A18 18 0 0 1 26 12a20 20 0 1 0 20 28z"/>'),
+    cloudy: svg(CLOUD),
+    partly: svg('<circle cx="24" cy="22" r="7"/><path d="M24 8v3M10 22h3M13 11l2 2M35 11l-2 2"/><path d="M26 52a9 9 0 0 1 0-18 12 12 0 0 1 23 3 8 8 0 0 1-2 15z"/>'),
+    rain: svg(CLOUD + '<path d="M22 52l-3 6M33 52l-3 6M44 52l-3 6"/>'),
+    snow: svg(CLOUD + '<path d="M22 54h.1M33 54h.1M44 54h.1M27 59h.1M38 59h.1"/>'),
+    fog: svg('<path d="M10 22h44M14 32h36M10 42h44M18 52h28"/>'),
+    storm: svg(CLOUD + '<path d="M34 46l-6 9h8l-4 9"/>')
+  };
+  var COND = {
+    "sunny": ["Sonnig", "sunny"], "clear-night": ["Klar", "night"],
+    "partlycloudy": ["Teils bewölkt", "partly"], "cloudy": ["Bewölkt", "cloudy"],
+    "rainy": ["Regen", "rain"], "pouring": ["Starkregen", "rain"],
+    "snowy": ["Schnee", "snow"], "snowy-rainy": ["Schneeregen", "snow"],
+    "fog": ["Nebel", "fog"], "hail": ["Hagel", "snow"],
+    "lightning": ["Gewitter", "storm"], "lightning-rainy": ["Gewitter", "storm"],
+    "windy": ["Windig", "cloudy"], "windy-variant": ["Windig", "cloudy"],
+    "exceptional": ["Unwetter", "storm"]
+  };
+  function condInfo(c) { return COND[c] || ["", "cloudy"]; }
+
+  // ---------- Verbindung ----------
+  function wsUrl() { return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"; }
+  function send(o) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); } }
+
+  function allEntities() {
+    var l = [cfg.temp.entity, cfg.power.entity, cfg.heat.entity, cfg.weather], i, j;
+    for (i = 0; i < cfg.lights.length; i++) {
+      for (j = 0; j < cfg.lights[i].entities.length; j++) { l.push(cfg.lights[i].entities[j]); }
+    }
+    return l;
+  }
+
+  function stopPing() {
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    if (pongTimer) { clearTimeout(pongTimer); pongTimer = null; }
+  }
+  function startPing() {
+    stopPing();
+    pingTimer = setInterval(function () {
+      send({ id: msgId++, type: "ping" });
+      pongTimer = setTimeout(function () { try { ws.close(); } catch (e) {} }, 10000);
+    }, 30000);
+  }
+
+  function setConnected(ok, msg) {
+    connected = ok;
+    document.body.className = (document.body.className.replace(/\boffline\b/g, "").replace(/\s+$/, "")) + (ok ? "" : " offline");
+    setText($("banner"), msg || "");
+  }
+
+  function handleEntities(ev) {
+    var id, d, cur, k, p;
+    if (ev.a) {
+      for (id in ev.a) { if (ev.a.hasOwnProperty(id)) { S[id] = { state: ev.a[id].s, attributes: ev.a[id].a || {} }; } }
+    }
+    if (ev.c) {
+      for (id in ev.c) {
+        if (!ev.c.hasOwnProperty(id)) { continue; }
+        d = ev.c[id];
+        cur = S[id] || { state: "", attributes: {} };
+        if (d["+"]) {
+          p = d["+"];
+          if (p.s !== undefined) { cur.state = p.s; }
+          if (p.a) { for (k in p.a) { if (p.a.hasOwnProperty(k)) { cur.attributes[k] = p.a[k]; } } }
+        }
+        if (d["-"] && d["-"].a) { for (k = 0; k < d["-"].a.length; k++) { delete cur.attributes[d["-"].a[k]]; } }
+        S[id] = cur;
+      }
+    }
+    if (ev.r) { for (k = 0; k < ev.r.length; k++) { delete S[ev.r[k]]; } }
+    renderAll();
+  }
+
+  function onMessage(ev) {
+    var m;
+    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.type === "auth_required") {
+      send({ type: "auth", access_token: cfg.token });
+    } else if (m.type === "auth_ok") {
+      retry = 0;
+      setConnected(true, "");
+      idSub = msgId++;
+      send({ id: idSub, type: "subscribe_entities", entity_ids: allEntities() });
+      idFc = msgId++;
+      send({ id: idFc, type: "weather/subscribe_forecast", forecast_type: "daily", entity_id: cfg.weather });
+      startPing();
+    } else if (m.type === "auth_invalid") {
+      setConnected(false, "Verbindung wird aufgebaut …");
+    } else if (m.type === "pong") {
+      if (pongTimer) { clearTimeout(pongTimer); pongTimer = null; }
+    } else if (m.type === "result") {
+      if (pending[m.id]) { var cb = pending[m.id]; delete pending[m.id]; cb(m.success); }
+    } else if (m.type === "event") {
+      if (m.id === idSub) { handleEntities(m.event); }
+      else if (m.id === idFc && m.event) { forecast = m.event.forecast || []; renderWeather(); }
+    }
+  }
+
+  function connect() {
+    try { ws = new WebSocket(wsUrl()); } catch (e) { scheduleRetry(); return; }
+    ws.onmessage = onMessage;
+    ws.onclose = function () {
+      stopPing();
+      setConnected(false, "Einen Moment bitte – Verbindung wird hergestellt …");
+      scheduleRetry();
+    };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+  function scheduleRetry() { retry++; setTimeout(connect, Math.min(30000, 2000 * retry)); }
+
+  function callService(domain, service, entities, cb) {
+    var id = msgId++;
+    pending[id] = cb || function () {};
+    send({ id: id, type: "call_service", domain: domain, service: service, target: { entity_id: entities } });
+    setTimeout(function () { if (pending[id]) { var f = pending[id]; delete pending[id]; f(false); } }, 8000);
+  }
+
+  // ---------- Anzeige ----------
+  function band(w, limits, words) {
+    var i;
+    for (i = 0; i < limits.length; i++) { if (w < limits[i]) { return i; } }
+    return limits.length;
+  }
+  function power(w) {
+    if (w === null) { return "-"; }
+    if (w >= 1000) { return fmt(w / 1000, 1) + " kW"; }
+    return Math.round(w) + " W";
+  }
+
+  function renderTemp() {
+    var st = S[cfg.temp.entity], cur = st ? num(st.attributes.current_temperature) : null,
+        tgt = st ? num(st.attributes.temperature) : null;
+    setText($("tempVal"), cur === null ? "-" : fmt(cur, 1) + "°");
+    setText($("tempSub"), tgt !== null ? "Wunsch " + fmt(tgt, tgt % 1 === 0 ? 0 : 1) + "°" : (cfg.temp.sub || ""));
+  }
+
+  function renderPower() {
+    var st = S[cfg.power.entity], w = st ? num(st.state) : null;
+    setText($("powVal"), power(w));
+    var b = w === null ? 1 : band(w, [300, 1200]);
+    setText($("powSub"), ["Wenig Strom", "Normal", "Viel Strom"][b]);
+    $("powDot").className = "dot " + ["low", "mid", "high"][b];
+  }
+
+  function renderHeat() {
+    var st = S[cfg.heat.entity], w = st ? num(st.state) : null;
+    setText($("heatVal"), power(w));
+    var b = w === null ? 0 : band(w, [50, 500, 1500]);
+    setText($("heatSub"), ["Heizung ruht", "Heizt leicht", "Heizt", "Heizt stark"][b]);
+    $("heatDot").className = "dot " + ["low", "low", "mid", "high"][b];
+  }
+
+  var DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  function renderWeather() {
+    var st = S[cfg.weather];
+    if (!st) { return; }
+    var ci = condInfo(st.state), t = num(st.attributes.temperature);
+    setHtml($("wicon"), ICON[ci[1]]);
+    setText($("wtemp"), t === null ? "-" : Math.round(t) + "°");
+    setText($("wcond"), ci[0]);
+    var h = "", i, f, d, c, hi, lo;
+    for (i = 0; i < forecast.length && i < 4; i++) {
+      f = forecast[i];
+      d = i === 0 ? "Heute" : DAYS[new Date(f.datetime).getDay()];
+      c = condInfo(f.condition);
+      hi = num(f.temperature); lo = num(f.templow);
+      h += '<div class="fcd"><div class="d">' + d + '</div><div class="i">' + ICON[c[1] === "night" ? "sunny" : c[1]] + '</div>' +
+        '<div class="t">' + (hi === null ? "-" : Math.round(hi) + "°") + (lo === null ? "" : ' <span>' + Math.round(lo) + "°</span>") + '</div></div>';
+    }
+    setHtml($("fc"), h);
+  }
+
+  var lightsOn = [];
+  function renderLights() {
+    var i, j, on, h = "", key = "";
+    lightsOn = [];
+    for (i = 0; i < cfg.lights.length; i++) {
+      on = false;
+      for (j = 0; j < cfg.lights[i].entities.length; j++) {
+        if (S[cfg.lights[i].entities[j]] && S[cfg.lights[i].entities[j]].state === "on") { on = true; }
+      }
+      if (on) { lightsOn.push(i); key += i + ","; }
+    }
+    if (lightsOn.length === 0) {
+      h = '<div class="none">' + ICON.check + 'Alle Lichter sind aus</div>';
+      setText($("ltitle"), "Lichter");
+      setText($("lhint"), "");
+    } else {
+      for (i = 0; i < lightsOn.length; i++) {
+        h += '<button class="chip" data-i="' + lightsOn[i] + '">' + ICON.bulb + '<span>' + cfg.lights[lightsOn[i]].label +
+          '</span><span class="off">Aus</span></button>';
+      }
+      setText($("ltitle"), lightsOn.length === 1 ? "Ein Licht ist an" : lightsOn.length + " Lichter sind an");
+      setText($("lhint"), "Antippen = ausschalten");
+    }
+    setHtml($("chips"), h);
+    // Stimmung nicht mehr hervorheben, sobald sich die Lichter von Hand geaendert haben
+    if (activeScene !== null) {
+      if (Date.now() - activeAt < 6000) { activeKey = key; }
+      else if (key !== activeKey) { activeScene = null; renderScenes(); }
+    }
+  }
+
+  function renderScenes() {
+    var i, s, h = "";
+    for (i = 0; i < cfg.scenes.length; i++) {
+      s = cfg.scenes[i];
+      h += '<button class="scene' + (activeScene === i ? " on" : "") + '" data-i="' + i + '">' + ICON[s.icon] +
+        '<span class="n">' + s.label + '</span><span class="c">' + (activeScene === i ? "Eingestellt" : "") + '</span></button>';
+    }
+    setHtml($("scenes"), h);
+  }
+
+  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWeather(); renderLights(); }
+
+  // ---------- Bedienung ----------
+  function toast(msg, err) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.className = "show" + (err ? " err" : "");
+    if (toastTimer) { clearTimeout(toastTimer); }
+    toastTimer = setTimeout(function () { el.className = ""; }, 3500);
+  }
+  function findData(el) {
+    while (el && el !== document.body) { if (el.getAttribute && el.getAttribute("data-i") !== null) { return el; } el = el.parentNode; }
+    return null;
+  }
+
+  $("scenes").addEventListener("click", function (e) {
+    var b = findData(e.target);
+    if (!b) { return; }
+    var i = parseInt(b.getAttribute("data-i"), 10), s = cfg.scenes[i], prev = activeScene;
+    activeScene = i; activeAt = Date.now(); activeKey = null;
+    renderScenes();
+    callService("scene", "turn_on", [s.entity], function (ok) {
+      if (ok) { toast(s.label + " ist eingestellt"); }
+      else { activeScene = prev; renderScenes(); toast("Das hat leider nicht geklappt", true); }
+    });
+  });
+
+  $("chips").addEventListener("click", function (e) {
+    var b = findData(e.target);
+    if (!b) { return; }
+    var g = cfg.lights[parseInt(b.getAttribute("data-i"), 10)];
+    callService("homeassistant", "turn_off", g.entities, function (ok) {
+      if (ok) { toast(g.label + " ist aus"); } else { toast("Das hat leider nicht geklappt", true); }
+    });
+  });
+
+  // Beim Antippen eines gedimmten Bildschirms wird er fuer 30 s wieder hell
+  document.addEventListener("click", function () { undimUntil = Date.now() + 30000; tick(); }, true);
+
+  // ---------- Uhr, Begruessung, Nachtabsenkung, Einbrennschutz ----------
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  var WD = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+  var MO = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+
+  function tick() {
+    var d = new Date(), h = d.getHours();
+    setText($("clock"), pad(h) + ":" + pad(d.getMinutes()));
+    setText($("date"), WD[d.getDay()] + ", " + d.getDate() + ". " + MO[d.getMonth()]);
+    setText($("greeting"), h < 11 ? "Guten Morgen" : (h < 17 ? "Guten Tag" : "Guten Abend"));
+    var cls = document.body.className.replace(/\bdim\b/g, "").replace(/\s+$/, "");
+    if (cfg.night && cfg.night.enabled && Date.now() > undimUntil) {
+      var f = cfg.night.from, t = cfg.night.to;
+      if (f > t ? (h >= f || h < t) : (h >= f && h < t)) { cls += " dim"; }
+    }
+    if (document.body.className !== cls) { document.body.className = cls; }
+  }
+
+  function pixelShift() {
+    var s = $("shift");
+    s.style.left = (Math.floor(Math.random() * 9) - 4) + "px";
+    s.style.top = (Math.floor(Math.random() * 9) - 4) + "px";
+  }
+
+  // ---------- Start ----------
+  renderScenes();
+  renderLights();
+  tick();
+  setInterval(tick, 10000);
+  setInterval(pixelShift, 5 * 60 * 1000);
+  setInterval(function () { var d = new Date(); if (d.getHours() === 4 && d.getMinutes() === 0) { location.reload(); } }, 60000);
+  setConnected(false, "Einen Moment bitte – Verbindung wird hergestellt …");
+  connect();
+})();

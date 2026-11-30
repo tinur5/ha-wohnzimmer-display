@@ -1,0 +1,63 @@
+name: "Wohnzimmer-Display"
+version: "1.0.0"
+slug: "wohnzimmer_display"
+description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen) für das Samsung-Display bereit."
+arch: [aarch64, amd64, armv7]
+startup: application
+boot: auto
+init: false
+homeassistant_api: true
+ports:
+  8099/tcp: 8099
+ports_description:
+  8099/tcp: "Display-Seite"
+options:
+  night_enabled: true
+  night_from: 22
+  night_to: 6
+  temp_entity: "climate.kochen_essen_wohnen"
+  temp_sub: "Küche, Essen & Wohnen"
+  weather: "weather.forecast_home"
+  power_entity: "sensor.33p3_wohnung_graf_6381149_stromverbrauch"
+  heat_entity: "sensor.graf_warme_leistung"
+  lights:
+    - label: "Küche"
+      entities: ["switch.licht_kuche_graf"]
+    - label: "Küche Arbeitsfläche"
+      entities: ["switch.licht_kuche_arbeitsflache_graf"]
+    - label: "Gang & Treppe"
+      entities: ["switch.shellypro3_ece334f65fd8_output_2", "switch.shellypro3_ece334f65fd8_output_1", "switch.shellypro3_ece334f65fd8_output_0"]
+    - label: "WC"
+      entities: ["switch.wc_wc_licht_eg_graf"]
+    - label: "Büro"
+      entities: ["switch.licht_buro_graf", "switch.buro_buro_licht_eg_graf"]
+    - label: "Elternbad"
+      entities: ["switch.elternbad_graf_licht", "switch.elternbad_graf_licht_spiegel"]
+    - label: "Schlafzimmer"
+      entities: ["switch.elternschlafzimmer_schlafzimmerlicht_graf", "switch.elternschlafzimmer_pinkellicht", "switch.elternschlafzimmer_nachttisch_francine", "switch.elternschlafzimmer_nachttisch_martin"]
+    - label: "Waschküche"
+      entities: ["switch.waschkuche_graf_licht"]
+    - label: "Keller"
+      entities: ["switch.keller_licht"]
+  scenes:
+    - {entity: "scene.fernsehen", label: "Fernsehen", icon: "tv"}
+    - {entity: "scene.essen", label: "Essen", icon: "essen"}
+    - {entity: "scene.kochen", label: "Kochen", icon: "kochen"}
+    - {entity: "scene.spielen", label: "Spielen", icon: "spielen"}
+    - {entity: "scene.hausaufgaben", label: "Hausaufgaben", icon: "hausaufgaben"}
+schema:
+  night_enabled: bool
+  night_from: int(0,23)
+  night_to: int(0,23)
+  temp_entity: str
+  temp_sub: str?
+  weather: str
+  power_entity: str
+  heat_entity: str
+  lights:
+    - label: str
+      entities: [str]
+  scenes:
+    - entity: str
+      label: str
+      icon: str
