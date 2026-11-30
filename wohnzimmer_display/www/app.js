@@ -404,6 +404,21 @@
     s.style.top = (Math.floor(Math.random() * 9) - 4) + "px";
   }
 
+  // ---------- Selbst-Aktualisierung: laedt neu, sobald die App eine neue Version ausliefert ----------
+  var myVersion = null;
+  function checkVersion() {
+    var x = new XMLHttpRequest();
+    x.open("GET", "version?_=" + Date.now(), true);
+    x.timeout = 8000;
+    x.onload = function () {
+      if (x.status !== 200) { return; }
+      var v = x.responseText.replace(/\s+/g, "");
+      if (myVersion === null) { myVersion = v; }
+      else if (v && v !== myVersion) { location.reload(); }
+    };
+    x.send();
+  }
+
   // ---------- Start ----------
   renderScenes();
   renderLights();
@@ -416,4 +431,6 @@
   setInterval(function () { var d = new Date(); if (d.getHours() === 4 && d.getMinutes() === 0) { location.reload(); } }, 60000);
   setConnected(false, "Einen Moment bitte – Verbindung wird hergestellt …");
   connect();
+  checkVersion();
+  setInterval(checkVersion, 60000);
 })();

@@ -97,6 +97,19 @@ def filter_message(m):
     return None
 
 
+def calc_version():
+    """Kurzer Fingerabdruck aller Seitendateien und der Einstellungen: aendert sich bei jedem Update."""
+    h = hashlib.sha1(json.dumps(CFG, sort_keys=True).encode("utf-8"))
+    for root, _, files in sorted(os.walk(WWW)):
+        for n in sorted(files):
+            with open(os.path.join(root, n), "rb") as f:
+                h.update(n.encode() + f.read())
+    return h.hexdigest()[:12]
+
+
+VERSION = calc_version()
+
+
 # ---------------------------------------------------------------- WebSocket (RFC 6455, minimal)
 def unmask(data, mask):
     if not data:
@@ -282,6 +295,9 @@ async def handle(reader, writer):
             await writer.drain()
             ws = WS(reader, writer, client=False)
             return await proxy(ws)
+
+        if path == "/version":
+            return await respond(writer, "200 OK", VERSION.encode(), "text/plain")
 
         if path == "/config.js":
             body = ("window.KIOSK_CONFIG = " + json.dumps(CFG, ensure_ascii=False) + ";").encode("utf-8")
