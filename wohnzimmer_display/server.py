@@ -9,6 +9,8 @@ Das Display bekommt KEIN Token. Dieser Server meldet sich selbst bei Home Assist
   - die konfigurierten Szenen starten
   - die konfigurierten Lichter ausschalten
   - Kinder-allein-Modus ein/aus und den Rufknopf druecken (zwei Hilfsschalter)
+  - Wasserverbrauch heute und die Energie-Uebersicht (Strom woher / wohin) lesen
+  - die evcc-Lademodi (Aus / Smart / Sofort) der festgelegten Geraete umstellen
 Alles andere wird abgelehnt. Nur Python-Standardbibliothek, keine Pakete noetig.
 """
 import asyncio
@@ -45,6 +47,41 @@ KIDS_MODE = OPT["kids_mode_entity"] if "kids_mode_entity" in OPT else "input_boo
 KIDS_BTN = OPT["kids_button_entity"] if "kids_button_entity" in OPT else "input_boolean.kinder_rufknopf"
 KIDS_MODE, KIDS_BTN = KIDS_MODE or "", KIDS_BTN or ""
 
+# Wasserverbrauch heute (Partei und ganzes Haus); fehlt die Option, gelten diese Namen
+WATER = OPT.get("water_entity") or "sensor.graf_wasser_heute"
+WATER_HOUSE = OPT.get("water_house_entity") or "sensor.haus_wasser_heute"
+
+# Energie-Uebersicht: nur lesen
+ENERGY = {
+    "pv": ["sensor.master_wechselrichter_pv_power_total", "sensor.wechselrichter_slave_pv_power_total"],
+    "battery": ["sensor.master_wechselrichter_battery_power", "sensor.wechselrichter_slave_battery_power"],
+    "soc": ["sensor.master_wechselrichter_battery_state_of_charge", "sensor.wechselrichter_slave_battery_state_of_charge"],
+    "grid": "sensor.gesamt_leistung",
+    "pv_today": ["sensor.master_wechselrichter_today_s_pv_generation", "sensor.wechselrichter_slave_today_s_pv_generation"],
+    "users": [
+        {"label": "Graf", "entity": "sensor.graf_leistung_gesamt"},
+        {"label": "Wetli", "entity": "sensor.wetli_leistung_gesamt"},
+        {"label": "Bürzle", "entity": "sensor.burzle_leistung_gesamt"},
+        {"label": "Allgemein", "entity": "sensor.allgemein_leistung_gesamt"},
+        {"label": "Heizung & Boiler", "entity": "sensor.warmeverbraucher_leistung_gesamt"},
+    ],
+}
+
+# evcc-Lademodi: Auswahlfeld, Status und Leistung (kW) je Geraet
+CHARGE = [
+    {"label": "Wallbox Graf", "mode": "select.evcc_wallbox_graf_mode", "power": "sensor.evcc_wallbox_graf_charge_power",
+     "charging": "binary_sensor.evcc_wallbox_graf_charging", "connected": "binary_sensor.evcc_wallbox_graf_connected"},
+    {"label": "Wallbox Wetli", "mode": "select.evcc_wallbox_wetli_mode", "power": "sensor.evcc_wallbox_wetli_charge_power",
+     "charging": "binary_sensor.evcc_wallbox_wetli_charging", "connected": "binary_sensor.evcc_wallbox_wetli_connected"},
+    {"label": "Boiler 1", "mode": "select.evcc_boiler_1_mode", "power": "sensor.evcc_boiler_1_charge_power",
+     "charging": "binary_sensor.evcc_boiler_1_charging", "connected": ""},
+    {"label": "Boiler 2", "mode": "select.evcc_boiler_2_mode", "power": "sensor.evcc_boiler_2_charge_power",
+     "charging": "binary_sensor.evcc_boiler_2_charging", "connected": ""},
+    {"label": "Wärmepumpe", "mode": "select.evcc_hoval_thermalia_twin_22_mode", "power": "sensor.evcc_hoval_thermalia_twin_22_charge_power",
+     "charging": "binary_sensor.evcc_hoval_thermalia_twin_22_charging", "connected": ""},
+]
+CHARGE_MODES = {"off", "smart", "now"}   # nur diese Modi darf die Seite setzen
+
 CFG = {
     "url": "",            # leer = gleicher Server wie die Seite
     "token": "proxy",     # Platzhalter, wird nicht benutzt
@@ -60,6 +97,9 @@ CFG = {
     "mute": OPT["mute_players"],
     "music": {"entity": MUSIC_ENTITY},
     "kids": {"mode": KIDS_MODE, "button": KIDS_BTN},
+    "water": {"entity": WATER, "house": WATER_HOUSE},
+    "energy": ENERGY,
+    "charge": CHARGE,
 }
 LIGHTS = {e for g in OPT["lights"] for e in g["entities"]}
 SCENES = {s["entity"] for s in OPT["scenes"]}
@@ -68,7 +108,12 @@ KIDS = {e for e in (KIDS_MODE, KIDS_BTN) if e}
 MUTE = set(OPT["mute_players"]) | MUSIC   # "Alles stumm" gilt auch fuer die Musik
 LAUNDRY = {e for l in OPT["laundry"] for e in (l["state_entity"], l["phase_entity"], l["time_entity"])}
 MEDIA = {OPT["tv_entity"]} | ({OPT["xbox_entity"]} if OPT.get("xbox_entity") else set())
-READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"]} | LIGHTS | LAUNDRY | MEDIA | MUTE | MUSIC | KIDS
+CHARGE_SELECT = {c["mode"] for c in CHARGE}
+ENERGY_READ = set(ENERGY["pv"] + ENERGY["battery"] + ENERGY["soc"] + ENERGY["pv_today"] + [ENERGY["grid"]]) | \
+    {u["entity"] for u in ENERGY["users"]}
+CHARGE_READ = {e for c in CHARGE for e in (c["mode"], c["power"], c["charging"], c["connected"]) if e}
+READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"], WATER, WATER_HOUSE} | LIGHTS | LAUNDRY | \
+    MEDIA | MUTE | MUSIC | KIDS | ENERGY_READ | CHARGE_READ
 
 
 def entity_list(target):
@@ -101,6 +146,12 @@ def filter_message(m):
         dom, srv = m.get("domain"), m.get("service")
         if dom == "scene" and srv == "turn_on" and all(e in SCENES for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
+        if dom == "select" and srv == "select_option" and len(ents) == 1 and ents[0] in CHARGE_SELECT:
+            d = m.get("service_data")
+            if isinstance(d, dict) and set(d) == {"option"} and d["option"] in CHARGE_MODES:
+                return {"id": i, "type": t, "domain": dom, "service": srv, "service_data": {"option": d["option"]},
+                        "target": {"entity_id": ents}}
+            return None
         if dom == "media_player" and srv in ("turn_off", "volume_up", "volume_down") and \
                 all(e == OPT["tv_entity"] for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}

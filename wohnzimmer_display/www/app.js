@@ -76,6 +76,17 @@
     if (cfg.music && cfg.music.entity) { l.push(cfg.music.entity); }
     if (cfg.kids && cfg.kids.mode) { l.push(cfg.kids.mode); }
     if (cfg.kids && cfg.kids.button) { l.push(cfg.kids.button); }
+    if (cfg.water) { l.push(cfg.water.entity, cfg.water.house); }
+    if (cfg.energy) {
+      l = l.concat(cfg.energy.pv, cfg.energy.battery, cfg.energy.soc, cfg.energy.pv_today, [cfg.energy.grid]);
+      for (i = 0; i < cfg.energy.users.length; i++) { l.push(cfg.energy.users[i].entity); }
+    }
+    if (cfg.charge) {
+      for (i = 0; i < cfg.charge.length; i++) {
+        l.push(cfg.charge[i].mode, cfg.charge[i].power, cfg.charge[i].charging);
+        if (cfg.charge[i].connected) { l.push(cfg.charge[i].connected); }
+      }
+    }
     return l;
   }
 
@@ -214,6 +225,20 @@
     var b = w === null ? 1 : band(w, [300, 1200]);
     setText($("powSub"), ["Wenig Strom", "Normal", "Viel Strom"][b]);
     $("powDot").className = "dot " + ["low", "mid", "high"][b];
+  }
+
+  // Wasser: Tagesverbrauch der eigenen Partei gross, darunter das ganze Haus (keine Live-Messung vorhanden)
+  function litres(id) {
+    var st = S[id], v = st ? num(st.state) : null, u = st ? st.attributes.unit_of_measurement : "";
+    if (v === null) { return null; }
+    return u === "L" ? v : v * 1000;
+  }
+  function vol(l) { return l >= 1000 ? fmt(l / 1000, 2) + " m³" : Math.round(l) + " L"; }
+  function renderWater() {
+    if (!cfg.water) { return; }
+    var mine = litres(cfg.water.entity), house = litres(cfg.water.house);
+    setText($("watVal"), mine === null ? "-" : vol(mine));
+    setText($("watSub"), house === null ? "" : "Haus: " + vol(house));
   }
 
   function renderHeat() {
@@ -457,7 +482,103 @@
     setText($("mutesub"), muted ? "Antippen = Ton an" : "Antippen = Ton aus");
   }
 
-  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWeather(); renderLights(); renderLaundry(); renderTv(); renderMusic(); renderKids(); renderMute(); }
+  // ---------- Menues: Strom (woher / wohin) und Laden (evcc) ----------
+  var panelType = null, panelTimer = null;
+  function sumW(ids) {
+    var i, v, t = 0;
+    for (i = 0; i < ids.length; i++) { v = S[ids[i]] ? num(S[ids[i]].state) : null; if (v !== null) { t += v; } }
+    return t;
+  }
+  function erow(label, w, max, cls) {
+    var pct = max > 0 ? Math.max(0, Math.min(100, Math.round(w / max * 100))) : 0;
+    return '<div class="erow"><div class="el">' + label + '</div><div class="eb"><div class="ef ' + cls + '" style="width:' + pct +
+      '%"></div></div><div class="ev">' + power(w) + '</div></div>';
+  }
+  function renderEnergy() {
+    var e = cfg.energy, pv = sumW(e.pv), bat = sumW(e.battery), grid = S[e.grid] ? (num(S[e.grid].state) || 0) : 0,
+        i, u, uw, used = 0, rows = [], max, src = "", dst = "", share, soc = 0, ns = 0, today = sumKwh(e.pv_today);
+    var batOut = Math.max(bat, 0), batIn = Math.max(-bat, 0), gridIn = Math.max(grid, 0), gridOut = Math.max(-grid, 0);
+    for (i = 0; i < e.users.length; i++) {
+      u = e.users[i]; uw = S[u.entity] ? (num(S[u.entity].state) || 0) : 0; used += uw; rows.push([u.label, uw]);
+    }
+    for (i = 0; i < e.soc.length; i++) { if (S[e.soc[i]] && num(S[e.soc[i]].state) !== null) { soc += num(S[e.soc[i]].state); ns++; } }
+    max = Math.max(pv, batOut, gridIn, batIn, gridOut, used, 100);
+    for (i = 0; i < rows.length; i++) { max = Math.max(max, rows[i][1]); }
+    src += erow("Sonne", pv, max, "sun") + erow("Batterie", batOut, max, "bat") + erow("Netz", gridIn, max, "grid");
+    for (i = 0; i < rows.length; i++) { dst += erow(rows[i][0], rows[i][1], max, "use"); }
+    if (batIn > 20) { dst += erow("Batterie lädt", batIn, max, "bat"); }
+    if (gridOut > 20) { dst += erow("Ins Netz", gridOut, max, "grid"); }
+    share = used > 0 ? Math.min(100, Math.round(pv / used * 100)) : 0;
+    setText($("psum"), "Das Haus braucht gerade " + power(used) + ". " +
+      (pv < 30 ? "Die Sonne liefert kaum etwas." : "Die Sonne liefert davon " + share + " %."));
+    setHtml($("pcols"), '<div class="pcol"><div class="pct">Woher kommt der Strom?</div>' + src +
+      '</div><div class="pcol"><div class="pct">Wohin geht er?</div>' + dst + '</div>');
+    setText($("pfoot"), "Heute von der Sonne: " + fmt(today, 1) + " kWh" + (ns ? " · Batterie " + Math.round(soc / ns) + " %" : ""));
+  }
+  function sumKwh(ids) { return sumW(ids); }
+
+  var MODE_LABEL = { off: "Aus", smart: "Smart", now: "Sofort" };
+  var MODE_ORDER = ["off", "smart", "now"];
+  function chargeStatus(c) {
+    var ch = S[c.charging], pw = S[c.power], con = c.connected ? S[c.connected] : null, kw = pw ? num(pw.state) : null;
+    if (ch && ch.state === "on") { return [true, "Lädt mit " + power(kw === null ? null : kw * 1000)]; }
+    if (con) { return [false, con.state === "on" ? "Auto angeschlossen" : "Kein Auto angeschlossen"]; }
+    return [false, "Läuft gerade nicht"];
+  }
+  function renderCharge() {
+    var i, j, c, m, st, cur, h = "", b;
+    for (i = 0; i < cfg.charge.length; i++) {
+      c = cfg.charge[i]; m = S[c.mode]; cur = m ? m.state : ""; st = chargeStatus(c);
+      b = "";
+      for (j = 0; j < MODE_ORDER.length; j++) {
+        b += '<button class="cb' + (cur === MODE_ORDER[j] ? " sel" : "") + '" data-i="' + i + '" data-m="' + MODE_ORDER[j] + '">' +
+          MODE_LABEL[MODE_ORDER[j]] + '</button>';
+      }
+      h += '<div class="card crow' + (st[0] ? " on" : "") + '"><div class="cl"><div class="cn">' + c.label + '</div><div class="cs">' +
+        (m && m.state !== "unavailable" ? st[1] : "Nicht erreichbar") + '</div></div><div class="cbtns">' + b + '</div></div>';
+    }
+    setHtml($("pcols"), h);
+  }
+  function renderPanel() {
+    if (panelType === "energy") { renderEnergy(); }
+    else if (panelType === "charge") { renderCharge(); }
+  }
+  function armPanel() {
+    if (panelTimer) { clearTimeout(panelTimer); }
+    panelTimer = setTimeout(closePanel, 60000);
+  }
+  function openPanel(t) {
+    panelType = t;
+    $("panel").className = "";
+    setText($("ptitle"), t === "energy" ? "Strom im Haus" : "Laden");
+    $("pbody").className = t;
+    setText($("psum"), ""); setText($("pfoot"), "");
+    if (t === "charge") { setText($("psum"), "Wie soll geladen werden?"); setText($("pfoot"), "Smart: evcc wählt selbst, wann geladen wird. Sofort: lädt gleich los. Aus: nicht laden."); }
+    renderPanel(); armPanel();
+  }
+  function closePanel() {
+    panelType = null;
+    $("panel").className = "hidden";
+    if (panelTimer) { clearTimeout(panelTimer); panelTimer = null; }
+  }
+  $("energyOpen").addEventListener("click", function () { openPanel("energy"); });
+  $("chargeOpen").addEventListener("click", function () { openPanel("charge"); });
+  $("pclose").addEventListener("click", closePanel);
+  $("pcols").addEventListener("click", function (e) {
+    var el = e.target, i, m, c, prev;
+    while (el && el !== $("pcols") && !(el.getAttribute && el.getAttribute("data-m"))) { el = el.parentNode; }
+    if (!el || el === $("pcols") || panelType !== "charge") { return; }
+    i = parseInt(el.getAttribute("data-i"), 10); m = el.getAttribute("data-m"); c = cfg.charge[i];
+    prev = S[c.mode] ? S[c.mode].state : "";
+    if (S[c.mode]) { S[c.mode].state = m; renderCharge(); }
+    callService("select", "select_option", [c.mode], function (ok) {
+      if (ok) { toast(c.label + ": " + MODE_LABEL[m]); }
+      else { if (S[c.mode]) { S[c.mode].state = prev; } renderCharge(); toast("Das hat leider nicht geklappt", true); }
+    }, { option: m });
+  });
+  document.addEventListener("click", function () { if (panelType) { armPanel(); } }, true);
+
+  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWater(); renderWeather(); renderLights(); renderLaundry(); renderTv(); renderMusic(); renderKids(); renderMute(); renderPanel(); }
 
   // ---------- Bedienung ----------
   function toast(msg, err) {

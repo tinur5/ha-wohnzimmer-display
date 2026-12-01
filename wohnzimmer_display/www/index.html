@@ -42,6 +42,11 @@
           <div class="val" id="heatVal">-</div>
           <div class="sub"><span class="dot" id="heatDot"></span><span id="heatSub"></span></div>
         </div>
+        <div class="card info">
+          <div class="lab">Wasser heute</div>
+          <div class="val" id="watVal">-</div>
+          <div class="sub" id="watSub"></div>
+        </div>
       </div>
 
       <div id="lights" class="card">
@@ -71,11 +76,15 @@
   </div>
 
   <div id="bottom">
-    <div id="stitle">Stimmung wählen<button id="kidsOn" type="button">Kinder allein</button></div>
+    <div id="stitle">Stimmung wählen<span id="tools"><button class="tool" id="energyOpen" type="button">Strom</button><button class="tool" id="chargeOpen" type="button">Laden</button><button id="kidsOn" class="tool" type="button">Kinder allein</button></span></div>
     <div id="scenes"></div>
   </div>
 
   <div id="toast"></div>
+</div>
+<div id="panel" class="hidden">
+  <div id="phead"><span id="ptitle"></span><button id="pclose" type="button">Schliessen</button></div>
+  <div id="pbody"><div id="psum"></div><div id="pcols"></div><div id="pfoot"></div></div>
 </div>
 <div id="kids" class="hidden">
   <div id="kidsTitle">Brauchst du Hilfe?</div>

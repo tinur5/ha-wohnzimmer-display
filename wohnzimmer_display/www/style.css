@@ -46,7 +46,7 @@ body.offline #banner { display: block; }
 .info { flex: 1 1 0; min-width: 0; overflow: hidden; margin-right: 1.2vw; padding: 1.2vh 1.2vw; }
 .info:last-child { margin-right: 0; }
 .info .lab { font-size: 2.6vh; color: #CBBBA2; letter-spacing: .04em; }
-.info .val { font-size: 7.6vh; font-weight: 300; line-height: 9vh; color: #F4EEE2; white-space: nowrap; }
+.info .val { font-size: 6.6vh; font-weight: 300; line-height: 9vh; color: #F4EEE2; white-space: nowrap; }
 .info .sub { font-size: 2.4vh; color: #D5CDBD; white-space: nowrap; overflow: hidden; }
 .dot { display: inline-block; width: 1.8vh; height: 1.8vh; border-radius: 50%; margin-right: 0.6vw; background: #CBBBA2; }
 .dot.low { background: #9CD0B2; }
@@ -145,9 +145,10 @@ body.offline #banner { display: block; }
 /* ---------- Kinder allein: grosser roter Knopf ---------- */
 #toast { z-index: 9; }
 #stitle { position: relative; }
-#kidsOn { position: absolute; right: 0; top: -0.4vh; padding: 0.6vh 1.6vh; font-size: 2vh; font-family: inherit; color: #E2D6C0;
+#tools { position: absolute; right: 0; top: -0.4vh; display: flex; }
+.tool { margin-left: 1vw; padding: 0.6vh 1.6vh; font-size: 2vh; font-family: inherit; color: #E2D6C0;
   background: none; border: 1px solid rgba(203,187,162,.6); border-radius: 3vh; cursor: pointer; outline: none; }
-#kidsOn:active { background: #2F6A5E; }
+.tool:active { background: #2F6A5E; }
 #kids { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 8; background: #10302A; display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center; }
 #kids.hidden { display: none; }
@@ -161,3 +162,45 @@ body.offline #banner { display: block; }
 #kidsExit { position: absolute; right: 2vw; bottom: 2vh; padding: 1vh 2vh; font-size: 2vh; font-family: inherit; color: #9DB2A8;
   background: none; border: 1px solid rgba(157,178,168,.5); border-radius: 3vh; outline: none; opacity: 0.7; }
 #kidsExit.hold { background: #2F6A5E; color: #F4EEE2; }
+
+/* Vier Kennzahlen nebeneinander: Temperatur-Knoepfe etwas kleiner */
+.trow .tb.sm { width: 5vh; height: 5vh; font-size: 3vh; }
+.info:first-child { flex: 1.4 1 0; }
+
+/* ---------- Menues: Strom (woher / wohin) und Laden (evcc) ---------- */
+#panel { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 7; padding: 3vh 3vw; box-sizing: border-box;
+  background: #10302A; background: linear-gradient(160deg, #10302A 0%, #1F5047 100%); }
+#panel.hidden { display: none; }
+#phead { height: 8vh; }
+#ptitle { font-size: 5vh; color: #F4EEE2; font-weight: 300; }
+#pclose { position: absolute; right: 3vw; top: 3vh; padding: 1.2vh 3vh; font-size: 3vh; font-family: inherit; color: #F4EEE2;
+  background: #255A50; border: 1px solid #CBBBA2; border-radius: 4vh; outline: none; cursor: pointer; }
+#pclose:active { background: #4F8274; }
+#psum { font-size: 3.4vh; color: #F4EEE2; height: 6vh; line-height: 6vh; }
+#pcols { display: flex; }
+.pcol { flex: 1 1 0; min-width: 0; margin-right: 2.4vw; }
+.pcol:last-child { margin-right: 0; }
+.pct { font-size: 3vh; color: #D8C9AF; letter-spacing: .04em; height: 5vh; }
+.erow { display: flex; align-items: center; height: 8vh; }
+.el { width: 17vw; font-size: 3vh; color: #F4EEE2; white-space: nowrap; overflow: hidden; }
+.eb { flex: 1; height: 3.2vh; background: #1A433B; border-radius: 1.6vh; overflow: hidden; margin: 0 1vw; }
+.ef { height: 100%; border-radius: 1.6vh; background: #CBBBA2; min-width: 0; }
+.ef.sun { background: #E8C566; }
+.ef.bat { background: #9CD0B2; }
+.ef.grid { background: #D58B7F; }
+.ef.use { background: #CBBBA2; }
+.ev { width: 9vw; text-align: right; font-size: 3vh; color: #F4EEE2; white-space: nowrap; }
+#pfoot { margin-top: 2vh; font-size: 2.8vh; color: #D5CDBD; }
+
+.crow { display: flex; align-items: center; height: 11vh; margin-bottom: 1.4vh; padding: 0 2vw; }
+.crow .cl { width: 24vw; }
+.crow .cn { font-size: 3.6vh; color: #F4EEE2; }
+.crow .cs { font-size: 2.4vh; color: #D5CDBD; }
+.crow.on .cs { color: #9CD0B2; }
+.cbtns { display: flex; flex: 1; }
+.cb { flex: 1; margin-left: 1.2vw; height: 8vh; font-size: 3.4vh; font-family: inherit; color: #F4EEE2; background: #255A50;
+  border: 1px solid #CBBBA2; border-radius: 2vh; outline: none; cursor: pointer; padding: 0; }
+.cb:active { background: #4F8274; }
+.cb.sel { background: #DDD0BA; background: linear-gradient(135deg, #DDD0BA 0%, #B3A284 100%); color: #10302A; border-color: #F4EEE2; }
+#pbody.charge #pcols { display: block; }
+#pbody.charge #pfoot { font-size: 2.4vh; color: #9DB2A8; }

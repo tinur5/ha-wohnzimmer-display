@@ -1,5 +1,5 @@
 name: "Wohnzimmer-Display"
-version: "1.10.0"
+version: "1.11.0"
 slug: "wohnzimmer_display"
 description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen) für das Samsung-Display bereit."
 arch: [aarch64, amd64, armv7]
@@ -55,6 +55,8 @@ options:
   music_entity: "media_player.kuche"
   kids_mode_entity: "input_boolean.kinder_allein"
   kids_button_entity: "input_boolean.kinder_rufknopf"
+  water_entity: "sensor.graf_wasser_heute"
+  water_house_entity: "sensor.haus_wasser_heute"
   scenes:
     - {entity: "scene.fernsehen", label: "Fernsehen", icon: "tv", desc: "Küchenlichter aus"}
     - {entity: "scene.essen", label: "Essen", icon: "essen", desc: "Küchenlicht an, Arbeitsfläche aus"}
@@ -87,6 +89,8 @@ schema:
   music_entity: str?
   kids_mode_entity: str?
   kids_button_entity: str?
+  water_entity: str?
+  water_house_entity: str?
   scenes:
     - entity: str
       label: str
