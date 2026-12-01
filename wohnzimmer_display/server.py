@@ -67,18 +67,10 @@ ENERGY = {
     ],
 }
 
-# evcc-Lademodi: Auswahlfeld, Status und Leistung (kW) je Geraet
+# evcc-Lademodi: Auswahlfeld, Status und Leistung (kW); bewusst nur die Wallbox Graf (nichts Fremdes umstellbar)
 CHARGE = [
     {"label": "Wallbox Graf", "mode": "select.evcc_wallbox_graf_mode", "power": "sensor.evcc_wallbox_graf_charge_power",
      "charging": "binary_sensor.evcc_wallbox_graf_charging", "connected": "binary_sensor.evcc_wallbox_graf_connected"},
-    {"label": "Wallbox Wetli", "mode": "select.evcc_wallbox_wetli_mode", "power": "sensor.evcc_wallbox_wetli_charge_power",
-     "charging": "binary_sensor.evcc_wallbox_wetli_charging", "connected": "binary_sensor.evcc_wallbox_wetli_connected"},
-    {"label": "Boiler 1", "mode": "select.evcc_boiler_1_mode", "power": "sensor.evcc_boiler_1_charge_power",
-     "charging": "binary_sensor.evcc_boiler_1_charging", "connected": ""},
-    {"label": "Boiler 2", "mode": "select.evcc_boiler_2_mode", "power": "sensor.evcc_boiler_2_charge_power",
-     "charging": "binary_sensor.evcc_boiler_2_charging", "connected": ""},
-    {"label": "Wärmepumpe", "mode": "select.evcc_hoval_thermalia_twin_22_mode", "power": "sensor.evcc_hoval_thermalia_twin_22_charge_power",
-     "charging": "binary_sensor.evcc_hoval_thermalia_twin_22_charging", "connected": ""},
 ]
 CHARGE_MODES = {"off", "smart", "now"}   # nur diese Modi darf die Seite setzen
 
