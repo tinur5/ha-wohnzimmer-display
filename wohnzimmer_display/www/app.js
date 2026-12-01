@@ -418,8 +418,8 @@
   $("mup").addEventListener("click", function () { musicCall("volume_up"); });
   $("mdown").addEventListener("click", function () { musicCall("volume_down"); });
 
-  // ---------- Kinder allein: grosser roter Knopf; Beenden nur durch 3 Sekunden Halten ----------
-  var kidsOn = false, kidsHoldTimer = null;
+  // ---------- Kinder allein: grosser roter Knopf; Beenden per Tippen ----------
+  var kidsOn = false;
   function kidsEnt(k) { return cfg.kids && cfg.kids[k] ? S[cfg.kids[k]] : null; }
   function renderKids() {
     var m = kidsEnt("mode"), b = kidsEnt("button"), on = !!m && m.state === "on", sent = !!b && b.state === "on", cls;
@@ -445,22 +445,11 @@
       if (!ok) { setText($("kidsMsg"), "Das hat nicht geklappt. Ruf bitte laut nach Papa oder Mama."); }
     });
   });
-  function kidsHoldStart() {
-    kidsHoldStop();
-    $("kidsExit").className = "hold";
-    kidsHoldTimer = setTimeout(function () {
-      kidsHoldTimer = null; $("kidsExit").className = "";
-      callService("input_boolean", "turn_off", [cfg.kids.mode], function (ok) {
-        toast(ok ? "Kinder-allein-Modus ist aus" : "Das hat leider nicht geklappt", !ok);
-      });
-    }, 3000);
-  }
-  function kidsHoldStop() {
-    if (kidsHoldTimer) { clearTimeout(kidsHoldTimer); kidsHoldTimer = null; }
-    $("kidsExit").className = "";
-  }
-  ["touchstart", "mousedown"].forEach(function (n) { $("kidsExit").addEventListener(n, kidsHoldStart); });
-  ["touchend", "touchcancel", "mouseup", "mouseleave"].forEach(function (n) { $("kidsExit").addEventListener(n, kidsHoldStop); });
+  $("kidsExit").addEventListener("click", function () {
+    callService("input_boolean", "turn_off", [cfg.kids.mode], function (ok) {
+      toast(ok ? "Kinder-allein-Modus ist aus" : "Das hat leider nicht geklappt", !ok);
+    });
+  });
 
   // ---------- Alles stumm ----------
   var muteTargets = [], muted = false;

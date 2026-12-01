@@ -190,7 +190,6 @@ body.offline #banner { display: block; }
 #kidsMsg { font-size: 3.8vh; color: #4A3F55; min-height: 5vh; }
 #kidsExit { position: absolute; right: 2vw; bottom: 2vh; padding: 1vh 2vh; font-size: 2vh; font-family: inherit; color: #8B7B94;
   background: #FFFFFF; border: 1px solid rgba(139,123,148,.45); border-radius: 3vh; outline: none; opacity: 0.8; }
-#kidsExit.hold { background: #FBD9DF; color: #4A3F55; }
 
 /* Vier Kennzahlen nebeneinander: Temperatur-Knoepfe etwas kleiner */
 .trow .tb.sm { width: 5vh; height: 5vh; font-size: 3vh; }
