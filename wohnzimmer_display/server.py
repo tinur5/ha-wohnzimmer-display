@@ -119,6 +119,13 @@ CHARGE = [
 ]
 CHARGE_MODES = {"off", "smart", "now"}   # nur diese Modi darf die Seite setzen
 
+# Kalender (7-Tage-Ansicht): nur lesen; an die Seite gehen nur Titel, Beginn und Ende
+CALENDARS = [c for c in OPT.get("calendars", [
+    {"entity": "calendar.martin_outlook", "name": "Martin"},
+    {"entity": "calendar.francine_outlook", "name": "Francine"},
+]) if c.get("entity")]
+CALENDAR_IDS = {c["entity"] for c in CALENDARS}
+
 CFG = {
     "url": "",            # leer = gleicher Server wie die Seite
     "token": "proxy",     # Platzhalter, wird nicht benutzt
@@ -142,6 +149,7 @@ CFG = {
     "shutters": SHUTTERS,
     "vac": VAC,
     "remote": REMOTE,
+    "calendars": CALENDARS,
 }
 LIGHTS = {e for g in OPT["lights"] for e in g["entities"]}
 SCENES = {s["entity"] for s in OPT["scenes"]}
@@ -188,6 +196,10 @@ def filter_message(m):
         if not ents:
             return None
         dom, srv = m.get("domain"), m.get("service")
+        if dom == "calendar" and srv == "get_events" and len(ents) == 1 and ents[0] in CALENDAR_IDS:
+            # Zeitraum legt der Server fest: ab jetzt 7 Tage
+            return {"id": i, "type": t, "domain": dom, "service": srv, "service_data": {"duration": {"days": 7}},
+                    "target": {"entity_id": ents}, "return_response": True}
         if dom == "scene" and srv == "turn_on" and all(e in SCENES for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
         if dom == "select" and srv == "select_option" and len(ents) == 1 and ents[0] in CHARGE_SELECT:
@@ -247,6 +259,18 @@ def calc_version():
 
 
 VERSION = calc_version()
+
+
+def strip_events(msg):
+    """Kalender-Antwort kuerzen: Beschreibung, Ort usw. (z. B. Besprechungs-Passcodes) bleiben im Haus-Server."""
+    try:
+        m = json.loads(msg)
+        resp = (m.get("result") or {}).get("response") or {}
+        for cal in resp.values():
+            cal["events"] = [{k: e.get(k) for k in ("summary", "start", "end")} for e in cal.get("events", [])]
+        return json.dumps(m, ensure_ascii=False)
+    except (ValueError, AttributeError, TypeError):
+        return None
 
 
 # ---------------------------------------------------------------- WebSocket (RFC 6455, minimal)
@@ -372,11 +396,23 @@ async def proxy(browser):
         return
     await browser.send(json.dumps({"type": "auth_ok", "ha_version": "proxy"}))
 
+    calendar_ids = set()   # Anfrage-Nummern, deren Antwort gekuerzt werden muss
+
     async def down():
         while True:
             msg = await up.recv()
             if msg is None:
                 break
+            if calendar_ids:
+                try:
+                    mid = json.loads(msg).get("id")
+                except (ValueError, AttributeError):
+                    mid = None
+                if mid in calendar_ids:
+                    calendar_ids.discard(mid)
+                    msg = strip_events(msg)
+                    if msg is None:
+                        continue
             await browser.send(msg)
         await browser.close()
 
@@ -398,6 +434,8 @@ async def proxy(browser):
                     await browser.send(json.dumps({"id": mid, "type": "result", "success": False,
                                                    "error": {"code": "unauthorized", "message": "nicht erlaubt"}}))
                 continue
+            if ok.get("domain") == "calendar":
+                calendar_ids.add(ok["id"])
             await up.send(json.dumps(ok))
     finally:
         task.cancel()

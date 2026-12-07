@@ -295,3 +295,32 @@ body.dark #shift, body.dark #panel { visibility: hidden; }
 #pbody.house .pct { height: 4vh; line-height: 4vh; }
 #rgrid { width: 80vw; margin: 0 auto; display: flex; flex-wrap: wrap; }
 .rk { flex: none; width: 17vw; height: 12vh; margin: 1.2vh 1vw; font-size: 3.6vh; }
+
+/* ---------- Kalender: Lichter links, 7 Tage rechts ---------- */
+#mid { flex: 1; min-height: 0; display: flex; margin-top: 1.4vh; }
+#mid #lights { flex: 2 1 0; min-width: 0; margin: 0 1.2vw 0 0; padding: 1.2vh 0.8vw; }
+#mid #lhint { display: none; }
+#mid .chip { height: 4.8vh; font-size: 2.2vh; margin: 0.3vh 0.4vw 0.3vh 0; padding: 0 0.8vw 0 0.6vw; }
+#mid .chip svg { width: 2.8vh; height: 2.8vh; margin-right: 0.3vw; }
+#mid .chip .off { display: none; }
+#mid .none { font-size: 2.4vh; }
+#cal { flex: 3 1 0; min-width: 0; overflow: hidden; padding: 0.8vh 1vw; background-color: #D8EBFA; cursor: pointer; }
+.cday { display: flex; align-items: center; height: 3.6vh; }
+.cday.today .cdl { color: #A06DB0; font-weight: bold; }
+.cdl { flex: none; width: 4.6vw; font-size: 2vh; color: #6F6179; white-space: nowrap; }
+.cdi { flex: 1; min-width: 0; display: flex; overflow: hidden; }
+.ci { flex: 0 1 auto; min-width: 0; margin-right: 0.5vw; padding: 0 0.6vw; border-radius: 1.4vh; font-size: 2vh; line-height: 3vh;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #4A3F55; }
+.ci.who0 { background: #FFFFFF; }
+.ci.who1 { background: #FBD9DF; }
+.cnone { color: #A99BB3; font-size: 2vh; }
+.cmore { flex: none; font-size: 1.8vh; color: #6F6179; }
+#psum .ci { display: inline-block; font-size: 2.6vh; line-height: 4.4vh; border: 1px solid rgba(139,123,148,.3); }
+#pbody.calendar #pcols { display: block; }
+#pbody.calendar .cday { height: auto; min-height: 9.4vh; border-top: 1px solid rgba(110,100,160,.2); }
+#pbody.calendar .cdl { width: 10vw; font-size: 3.2vh; }
+#pbody.calendar .cdi { flex-wrap: wrap; }
+#pbody.calendar .ci { max-width: 40vw; margin: 0.4vh 0.8vw 0.4vh 0; font-size: 2.8vh; line-height: 4.4vh; }
+/* auch mit allen 9 Lichtgruppen vollstaendig sichtbar: zwei Spalten */
+#mid #lights { padding-top: 0.8vh; padding-bottom: 0.4vh; }
+#mid .chip { box-sizing: border-box; width: 48%; height: 4vh; margin: 0.25vh 2% 0.25vh 0; font-size: 2vh; white-space: nowrap; overflow: hidden; }

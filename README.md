@@ -1,5 +1,7 @@
 # Wohnzimmer-Display – Home-Assistant-App
 
+Seit 1.15.0: 7-Tage-Kalender (Option `calendars`). Nur Titel und Zeiten gehen ans Display.
+
 Touch-Display-Seite (Zeit, Wetter, Temperatur, Strom, Heizung, Lichter, Szenen, was die Küchen-Alexa gerade spielt) für ein Samsung-Signage-Display (Tizen).
 Die App läuft auf Home Assistant; das Display öffnet nur `http://<HA-IP>:8099/`. Kein Token auf dem Display.
 

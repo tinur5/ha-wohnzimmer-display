@@ -151,12 +151,13 @@
       idFh = msgId++;
       send({ id: idFh, type: "weather/subscribe_forecast", forecast_type: "hourly", entity_id: cfg.weather });
       startPing();
+      loadCalendars();
     } else if (m.type === "auth_invalid") {
       setConnected(false, "Verbindung wird aufgebaut …");
     } else if (m.type === "pong") {
       if (pongTimer) { clearTimeout(pongTimer); pongTimer = null; }
     } else if (m.type === "result") {
-      if (pending[m.id]) { var cb = pending[m.id]; delete pending[m.id]; cb(m.success); }
+      if (pending[m.id]) { var cb = pending[m.id]; delete pending[m.id]; cb(m.success, m.result); }
     } else if (m.type === "event") {
       if (m.id === idSub) { handleEntities(m.event); }
       else if (m.id === idFc && m.event) { forecast = m.event.forecast || []; renderWeather(); }
@@ -368,6 +369,78 @@
     }
     setHtml($("scenes"), h);
   }
+
+  // ---------- Kalender: heute und die naechsten 6 Tage ----------
+  var calData = {};   // entity_id -> Termine, oder null = nicht erreichbar
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function loadCalendars() {
+    var i, list = cfg.calendars || [];
+    for (i = 0; i < list.length; i++) { loadCalendar(list[i].entity); }
+  }
+  function loadCalendar(ent) {
+    var id = msgId++;
+    pending[id] = function (ok, result) {
+      var r = ok && result && result.response ? result.response[ent] : null;
+      calData[ent] = r ? r.events : null;
+      renderCalendar();
+    };
+    send({ id: id, type: "call_service", domain: "calendar", service: "get_events", target: { entity_id: [ent] }, return_response: true });
+  }
+  // "2026-12-09" (ganztaegig) als Ortszeit lesen, sonst Datum mit Uhrzeit
+  function calDate(s) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(s);
+  }
+  function calDays() {
+    var now = new Date(), days = [], list = cfg.calendars || [], d, from, to, i, c, k, ev, st, en, allDay, items;
+    for (d = 0; d < 7; d++) {
+      from = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
+      to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d + 1);
+      items = [];
+      for (c = 0; c < list.length; c++) {
+        ev = calData[list[c].entity] || [];
+        for (i = 0; i < ev.length; i++) {
+          st = calDate(ev[i].start); en = calDate(ev[i].end); allDay = String(ev[i].start).length === 10;
+          if (st >= to || en <= from || (!allDay && en <= now)) { continue; }
+          k = allDay || st < from ? "" : pad(st.getHours()) + ":" + pad(st.getMinutes());
+          items.push({ time: k, title: ev[i].summary || "Termin", who: c, name: list[c].name });
+        }
+      }
+      items.sort(function (a, b) { return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0); });
+      days.push({ label: d === 0 ? "Heute" : DAYS[from.getDay()] + " " + from.getDate() + ".", items: items });
+    }
+    return days;
+  }
+  function calItem(x) {
+    return '<span class="ci who' + (x.who % 2) + '">' + (x.time ? "<b>" + x.time + "</b> " : "") + esc(x.title) + '</span>';
+  }
+  function calLegend() {
+    var i, list = cfg.calendars || [], h = "";
+    for (i = 0; i < list.length; i++) {
+      h += '<span class="ci who' + (i % 2) + '">' + esc(list[i].name) + (calData[list[i].entity] === null ? " (noch nicht verbunden)" : "") + '</span>';
+    }
+    return h;
+  }
+  function calRows(days, max) {
+    var d, i, h = "", it, t;
+    for (d = 0; d < days.length; d++) {
+      it = days[d].items; t = "";
+      for (i = 0; i < it.length && i < max; i++) { t += calItem(it[i]); }
+      h += '<div class="cday' + (d === 0 ? " today" : "") + '"><div class="cdl">' + days[d].label + '</div><div class="cdi">' +
+        (t || '<span class="cnone">–</span>') + '</div>' + (it.length > max ? '<div class="cmore">+' + (it.length - max) + '</div>' : "") + '</div>';
+    }
+    return h;
+  }
+  function renderCalendar() {
+    if (!cfg.calendars || !cfg.calendars.length) { $("cal").style.display = "none"; return; }
+    setHtml($("calrows"), calRows(calDays(), 2));
+    if (panelType === "calendar") { renderCalPanel(); }
+  }
+  function renderCalPanel() {
+    setHtml($("psum"), calLegend());
+    setHtml($("pcols"), calRows(calDays(), 6));
+  }
+  $("cal").addEventListener("click", function () { openPanel("calendar"); });
 
   // ---------- Fitness (Garmin): Schlaf und Body Battery am Morgen, Bewegung tagsueber und abends ----------
   function fv(k) { var st = cfg.fit ? S[cfg.fit[k]] : null; return st ? num(st.state) : null; }
@@ -676,6 +749,7 @@
     else if (panelType === "remote") { renderRemote(); }
     else if (panelType === "energy") { renderEnergy(); }
     else if (panelType === "charge") { renderCharge(); }
+    else if (panelType === "calendar") { renderCalPanel(); }
   }
   function armPanel() {
     if (panelTimer) { clearTimeout(panelTimer); }
@@ -684,7 +758,7 @@
   function openPanel(t) {
     panelType = t;
     $("panel").className = "";
-    setText($("ptitle"), { energy: "Strom im Haus", house: "Rolläden und Saugroboter", remote: "Fernbedienung Fernseher" }[t] || "Laden");
+    setText($("ptitle"), { energy: "Strom im Haus", house: "Rolläden und Saugroboter", remote: "Fernbedienung Fernseher", calendar: "Die nächsten 7 Tage" }[t] || "Laden");
     $("pbody").className = t;
     setText($("psum"), ""); setText($("pfoot"), "");
     if (t === "charge") { setText($("psum"), "Wie soll geladen werden?"); setText($("pfoot"), "Smart: evcc wählt selbst, wann geladen wird. Sofort: lädt gleich los. Aus: nicht laden."); }
@@ -849,8 +923,11 @@
   renderKids();
   renderMute();
   renderFit();
+  renderCalendar();
   tick();
   setInterval(function () { tick(); renderLaundry(); }, 10000);
+  setInterval(function () { if (connected) { loadCalendars(); } }, 5 * 60 * 1000);
+  setInterval(renderCalendar, 60000);
   setInterval(pixelShift, 5 * 60 * 1000);
   setInterval(function () { var d = new Date(); if (d.getHours() === 4 && d.getMinutes() === 0) { location.reload(); } }, 60000);
   setConnected(false, "Einen Moment bitte – Verbindung wird hergestellt …");
