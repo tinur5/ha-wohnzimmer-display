@@ -1,7 +1,7 @@
 name: "Wohnzimmer-Display"
-version: "1.12.1"
+version: "1.14.0"
 slug: "wohnzimmer_display"
-description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen) für das Samsung-Display bereit."
+description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen, Fitness) für das Samsung-Display bereit; Inhalte wechseln mit der Tageszeit."
 arch: [aarch64, amd64, armv7]
 startup: application
 boot: auto
@@ -15,6 +15,11 @@ options:
   night_enabled: true
   night_from: 22
   night_to: 6
+  mode_morning_from: 4
+  mode_day_from: 10
+  mode_evening_from: 20
+  mode_black_from: 1
+  mode_black_to: 4
   temp_entity: "climate.kochen_essen_wohnen"
   temp_sub: "Küche, Essen & Wohnen"
   weather: "weather.forecast_home"
@@ -53,20 +58,26 @@ options:
   xbox_entity: ""
   mute_players: ["media_player.65_the_frame", "media_player.uberall"]
   music_entity: "media_player.kuche"
+  remote_entity: ""
   kids_mode_entity: "input_boolean.kinder_allein"
   kids_button_entity: "input_boolean.kinder_rufknopf"
   water_entity: "sensor.graf_wasser_heute"
   water_house_entity: "sensor.haus_wasser_heute"
   scenes:
-    - {entity: "scene.fernsehen", label: "Fernsehen", icon: "tv", desc: "Küchenlichter aus"}
-    - {entity: "scene.essen", label: "Essen", icon: "essen", desc: "Küchenlicht an, Arbeitsfläche aus"}
-    - {entity: "scene.kochen", label: "Kochen", icon: "kochen", desc: "Küchenlicht und Arbeitsfläche an"}
-    - {entity: "scene.spielen", label: "Spielen", icon: "spielen", desc: "Küchenlicht und Arbeitsfläche an"}
-    - {entity: "scene.hausaufgaben", label: "Hausaufgaben", icon: "hausaufgaben", desc: "Küchenlicht und Arbeitsfläche an"}
+    - {entity: "scene.fernsehen", label: "Fernsehen", icon: "tv", desc: "Küchenlichter aus", modes: ["tag", "abend"]}
+    - {entity: "scene.essen", label: "Essen", icon: "essen", desc: "Küchenlicht an, Arbeitsfläche aus", modes: ["morgen", "tag"]}
+    - {entity: "scene.kochen", label: "Kochen", icon: "kochen", desc: "Küchenlicht und Arbeitsfläche an", modes: ["morgen", "tag"]}
+    - {entity: "scene.spielen", label: "Spielen", icon: "spielen", desc: "Küchenlicht und Arbeitsfläche an", modes: ["tag"]}
+    - {entity: "scene.hausaufgaben", label: "Hausaufgaben", icon: "hausaufgaben", desc: "Küchenlicht und Arbeitsfläche an", modes: ["tag"]}
 schema:
   night_enabled: bool
   night_from: int(0,23)
   night_to: int(0,23)
+  mode_morning_from: int(0,23)?
+  mode_day_from: int(0,23)?
+  mode_evening_from: int(0,23)?
+  mode_black_from: int(0,23)?
+  mode_black_to: int(0,23)?
   temp_entity: str
   temp_sub: str?
   weather: str
@@ -87,6 +98,7 @@ schema:
   xbox_entity: str?
   mute_players: [str]
   music_entity: str?
+  remote_entity: str?
   kids_mode_entity: str?
   kids_button_entity: str?
   water_entity: str?
@@ -96,3 +108,4 @@ schema:
       label: str
       icon: str
       desc: str?
+      modes: [str]?

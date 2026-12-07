@@ -236,3 +236,62 @@ body.offline #banner { display: block; }
 .cb.sel { background: #F7A8BE; background: linear-gradient(135deg, #F9B6C8 0%, #F6C2A6 100%); color: #4A2A3C; border-color: #FFFFFF; }
 #pbody.charge #pcols { display: block; }
 #pbody.charge #pfoot { font-size: 2.4vh; color: #8B7B94; }
+
+/* ---------- Tageszeit-Modi: Morgen (Wetter), Tag (Kochen), Abend (Fernsehen), Nacht (schwarz) ---------- */
+/* Nacht: Bildschirm schwarz, Antippen weckt ihn fuer 30 s (Kinder-allein-Seite bleibt sichtbar) */
+body.dark { background: #000; }
+body.dark #shift, body.dark #panel { visibility: hidden; }
+
+/* Wetterzeile unter dem Datum (Tag, Abend) */
+#wmini { display: none; font-size: 2.6vh; line-height: 3.4vh; height: 3.4vh; margin-bottom: 1vh; color: #6F6179; white-space: nowrap; overflow: hidden; }
+#wmini .mi { display: inline-block; width: 3.4vh; height: 3.4vh; vertical-align: middle; margin-right: 0.5vw; color: #7C8FD0; }
+#wmini .mi svg { width: 100%; height: 100%; display: block; }
+.mode-tag #wmini, .mode-abend #wmini { display: block; }
+.mode-tag #weather, .mode-abend #weather { display: none; }
+.mode-tag #clock, .mode-abend #clock { font-size: 12.5vh; line-height: 12.5vh; }
+
+/* Morgen: grosse Wetterkarte mit Eckdaten, Regenhinweis und Stundenvorschau */
+#wdet, #wrain, #wh { display: none; }
+.mode-morgen #wdet, .mode-morgen #wrain { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-morgen #wh { display: flex; }
+.mode-morgen #fc { display: none; }
+.mode-morgen #clock { font-size: 11vh; line-height: 11vh; }
+#wdet { font-size: 2.1vh; line-height: 3vh; height: 3vh; color: #6F6179; margin-top: 0.6vh; }
+#wrain { font-size: 2.4vh; line-height: 3.5vh; height: 3.5vh; color: #5B6FB8; }
+#wh { margin-top: 0.4vh; border-top: 1px solid rgba(110,100,160,.25); padding-top: 0.6vh; }
+.whd { flex: 1; text-align: center; }
+.whd .d { font-size: 2vh; line-height: 2.6vh; color: #7A6C84; }
+.whd .i { width: 4.2vh; height: 4.2vh; margin: 0 auto; color: #7C8FD0; }
+.whd .i svg { width: 100%; height: 100%; display: block; }
+.whd .t { font-size: 2.4vh; line-height: 2.8vh; color: #4A3F55; }
+.whd .p { font-size: 1.7vh; line-height: 2vh; height: 2vh; color: #6C8FD0; }
+
+/* Tag und Abend: Fitness-Karte (Garmin) statt Wetterkarte */
+#fit { display: none; flex: 1; flex-direction: column; padding: 1.1vh 1.2vw; overflow: hidden; background-color: #F7E4EC; }
+.mode-tag #fit, .mode-abend #fit { display: flex; }
+#fitmsg { font-size: 2.3vh; line-height: 2.8vh; height: 5.6vh; color: #4A3F55; overflow: hidden; }
+.frow { display: flex; align-items: center; height: 3.6vh; }
+.fl { width: 10vw; font-size: 1.9vh; color: #7A6C84; white-space: nowrap; overflow: hidden; }
+.fb { flex: 1; height: 2.2vh; background: #FFFFFF; border-radius: 1.1vh; overflow: hidden; margin: 0 0.8vw;
+  box-shadow: inset 0 0.2vh 0.5vh rgba(150,100,150,.18); }
+.ff { height: 100%; border-radius: 1.1vh; background: #F29FB8; }
+.ff.act { background: #F6C28E; }
+.ff.bat { background: #8FD6B4; }
+.ff.done { background: #5FC594; }
+.fv { width: 9.4vw; text-align: right; font-size: 1.9vh; color: #4A3F55; white-space: nowrap; }
+#fitfoot { font-size: 1.9vh; line-height: 2.4vh; height: 2.4vh; margin-top: 0.4vh; color: #6F6179; white-space: nowrap; overflow: hidden; }
+
+/* wenige Stimmungen (z. B. am Abend): nicht ueber die ganze Breite ziehen */
+#scenes.few { justify-content: center; }
+#scenes.few .scene { flex: none; width: 24vw; }
+.mode-morgen #wicon { width: 6.4vh; height: 6.4vh; }
+.mode-morgen #wtemp { font-size: 6.4vh; }
+.mode-morgen #weather { overflow: hidden; }
+
+/* ---------- Haus (Rollaeden, Saugroboter) und Fernbedienung ---------- */
+#pbody.house #pcols, #pbody.remote #pcols { display: block; }
+#pbody.house .crow { height: 8vh; margin-bottom: 0.8vh; }
+#pbody.house .cb { height: 6.4vh; font-size: 3vh; }
+#pbody.house .pct { height: 4vh; line-height: 4vh; }
+#rgrid { width: 80vw; margin: 0 auto; display: flex; flex-wrap: wrap; }
+.rk { flex: none; width: 17vw; height: 12vh; margin: 1.2vh 1vw; font-size: 3.6vh; }

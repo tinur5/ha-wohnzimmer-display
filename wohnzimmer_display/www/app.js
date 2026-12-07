@@ -5,7 +5,8 @@
   var S = {};                 // Zustaende: entity_id -> {state, attributes}
   var ws = null, retry = 0, msgId = 1, pending = {};
   var idSub = 0, idFc = 0, pingTimer = null, pongTimer = null;
-  var forecast = [], connected = false;
+  var forecast = [], hourly = [], connected = false, idFh = 0;
+  var mode = "tag";           // Tageszeit-Modus: morgen | tag | abend
   var activeScene = null, activeAt = 0, activeKey = null;
   var undimUntil = 0, toastTimer = null;
 
@@ -71,6 +72,9 @@
       l.push(cfg.laundry[i].state_entity, cfg.laundry[i].phase_entity, cfg.laundry[i].time_entity);
     }
     l.push(cfg.tv.entity);
+    for (i = 0; cfg.shutters && i < cfg.shutters.length; i++) { l.push(cfg.shutters[i].entity); }
+    if (cfg.vac) { l.push(cfg.vac.entity, cfg.vac.battery); }
+    if (cfg.remote) { l.push(cfg.remote); }
     if (cfg.tv.xbox) { l.push(cfg.tv.xbox); }
     for (i = 0; i < cfg.mute.length; i++) { l.push(cfg.mute[i]); }
     if (cfg.music && cfg.music.entity) { l.push(cfg.music.entity); }
@@ -81,6 +85,7 @@
       l = l.concat(cfg.energy.pv, cfg.energy.battery, cfg.energy.soc, cfg.energy.pv_today, [cfg.energy.grid]);
       for (i = 0; i < cfg.energy.users.length; i++) { l.push(cfg.energy.users[i].entity); }
     }
+    if (cfg.fit) { for (i in cfg.fit) { if (cfg.fit.hasOwnProperty(i)) { l.push(cfg.fit[i]); } } }
     if (cfg.charge) {
       for (i = 0; i < cfg.charge.length; i++) {
         l.push(cfg.charge[i].mode, cfg.charge[i].power, cfg.charge[i].charging);
@@ -143,6 +148,8 @@
       send({ id: idSub, type: "subscribe_entities", entity_ids: allEntities() });
       idFc = msgId++;
       send({ id: idFc, type: "weather/subscribe_forecast", forecast_type: "daily", entity_id: cfg.weather });
+      idFh = msgId++;
+      send({ id: idFh, type: "weather/subscribe_forecast", forecast_type: "hourly", entity_id: cfg.weather });
       startPing();
     } else if (m.type === "auth_invalid") {
       setConnected(false, "Verbindung wird aufgebaut …");
@@ -153,6 +160,7 @@
     } else if (m.type === "event") {
       if (m.id === idSub) { handleEntities(m.event); }
       else if (m.id === idFc && m.event) { forecast = m.event.forecast || []; renderWeather(); }
+      else if (m.id === idFh && m.event) { hourly = m.event.forecast || []; renderWeather(); }
     }
   }
 
@@ -235,6 +243,8 @@
   }
   function vol(l) { return l >= 1000 ? fmt(l / 1000, 2) + " m³" : Math.round(l) + " L"; }
   function renderWater() {
+    if (mode === "morgen" && cfg.fit) { renderBattery(); return; }
+    setText($("watLab"), "Wasser heute");
     if (!cfg.water) { return; }
     var mine = litres(cfg.water.entity), house = litres(cfg.water.house);
     setText($("watVal"), mine === null ? "-" : vol(mine));
@@ -242,6 +252,8 @@
   }
 
   function renderHeat() {
+    if (mode === "morgen" && cfg.fit) { renderSleep(); return; }
+    setText($("heatLab"), "Heizung");
     var st = S[cfg.heat.entity], w = st ? num(st.state) : null;
     setText($("heatVal"), power(w));
     var b = w === null ? 0 : band(w, [50, 500, 1500]);
@@ -250,14 +262,32 @@
   }
 
   var DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  function range(f) {
+    var hi = f ? num(f.temperature) : null, lo = f ? num(f.templow) : null;
+    if (hi === null) { return "-"; }
+    return (lo === null ? "bis " : Math.round(lo) + "° – ") + Math.round(hi) + "°";
+  }
+  // Erster Regen/Schnee in den naechsten 12 Stunden
+  function rainLine() {
+    var i, f, c, n = Math.min(hourly.length, 12), wet;
+    if (!hourly.length) { return ""; }
+    for (i = 0; i < n; i++) {
+      f = hourly[i]; c = f.condition || "";
+      if ((num(f.precipitation) || 0) >= 0.1 || /rainy|pouring|snowy|lightning|hail/.test(c)) {
+        wet = /snow|hail/.test(c) ? "Schnee" : "Regen";
+        return i === 0 ? "Jetzt " + wet : wet + " ab " + new Date(f.datetime).getHours() + " Uhr";
+      }
+    }
+    return "Kein Regen in den nächsten 12 Stunden";
+  }
   function renderWeather() {
     var st = S[cfg.weather];
     if (!st) { return; }
-    var ci = condInfo(st.state), t = num(st.attributes.temperature);
+    var ci = condInfo(st.state), t = num(st.attributes.temperature), a = st.attributes;
     setHtml($("wicon"), ICON[ci[1]]);
     setText($("wtemp"), t === null ? "-" : Math.round(t) + "°");
     setText($("wcond"), ci[0]);
-    var h = "", i, f, d, c, hi, lo;
+    var h = "", i, f, d, c, hi, lo, wind = num(a.wind_speed), det;
     for (i = 0; i < forecast.length && i < 4; i++) {
       f = forecast[i];
       d = i === 0 ? "Heute" : DAYS[new Date(f.datetime).getDay()];
@@ -267,6 +297,22 @@
         '<div class="t">' + (hi === null ? "-" : Math.round(hi) + "°") + (lo === null ? "" : ' <span>' + Math.round(lo) + "°</span>") + '</div></div>';
     }
     setHtml($("fc"), h);
+    // kleine Wetterzeile unter dem Datum (Tag und Abend)
+    setHtml($("wmini"), '<span class="mi">' + ICON[ci[1]] + '</span>' + (t === null ? "-" : Math.round(t) + "°") + " " + ci[0] +
+      (forecast[0] ? " · Heute " + range(forecast[0]) : ""));
+    // grosse Wetterkarte (Morgen): Eckdaten, Regenhinweis, Stundenvorschau
+    det = "Heute " + range(forecast[0]) + (forecast[1] ? " · Morgen " + range(forecast[1]) : "") +
+      (wind === null ? "" : " · Wind " + Math.round(wind) + " km/h");
+    setText($("wdet"), forecast.length ? det : "");
+    setText($("wrain"), rainLine());
+    h = "";
+    for (i = 0; i < 6 && i * 2 < hourly.length; i++) {
+      f = hourly[i * 2]; c = condInfo(f.condition); hi = num(f.temperature); lo = num(f.precipitation);
+      h += '<div class="whd"><div class="d">' + (i === 0 ? "Jetzt" : new Date(f.datetime).getHours() + " Uhr") + '</div><div class="i">' +
+        ICON[c[1]] + '</div><div class="t">' + (hi === null ? "-" : Math.round(hi) + "°") + '</div><div class="p">' +
+        (lo !== null && lo >= 0.1 ? fmt(lo, 1) + " mm" : "") + '</div></div>';
+    }
+    setHtml($("wh"), h);
   }
 
   var lightsOn = [];
@@ -300,15 +346,76 @@
     }
   }
 
+  // Welche Stimmungen zu welcher Tageszeit erscheinen (Option "modes" je Szene, sonst diese Vorgabe nach Symbol)
+  var SCENE_MODES = { tv: ["tag", "abend"], essen: ["morgen", "tag"], kochen: ["morgen", "tag"], spielen: ["tag"], hausaufgaben: ["tag"] };
+  var SCENE_TITLE = { morgen: "Guter Start in den Tag", tag: "Stimmung wählen", abend: "Gemütlicher Abend" };
+  function sceneShown(sc) {
+    var ms = sc.modes && sc.modes.length ? sc.modes : SCENE_MODES[sc.icon];
+    return !ms || ms.indexOf(mode) !== -1;
+  }
   function renderScenes() {
-    var i, s, h = "";
+    var i, s, h = "", n = 0, all = true, t = $("stitle");
+    for (i = 0; i < cfg.scenes.length; i++) { if (sceneShown(cfg.scenes[i])) { n++; } }
+    if (n === 0) { all = false; n = cfg.scenes.length; }   // nichts passend: lieber alles zeigen
+    if (t.firstChild && t.firstChild.nodeType === 3 && t.firstChild.nodeValue !== SCENE_TITLE[mode]) { t.firstChild.nodeValue = SCENE_TITLE[mode]; }
+    $("scenes").className = n <= 2 ? "few" : "";
     for (i = 0; i < cfg.scenes.length; i++) {
       s = cfg.scenes[i];
+      if (all && !sceneShown(s)) { continue; }
       h += '<button class="scene' + (activeScene === i ? " on" : "") + '" data-i="' + i + '">' + ICON[s.icon] +
         '<span class="n">' + s.label + '</span><span class="d">' + (s.desc || "") + '</span><span class="c">' +
         (activeScene === i ? "Eingestellt" : "") + '</span></button>';
     }
     setHtml($("scenes"), h);
+  }
+
+  // ---------- Fitness (Garmin): Schlaf und Body Battery am Morgen, Bewegung tagsueber und abends ----------
+  function fv(k) { var st = cfg.fit ? S[cfg.fit[k]] : null; return st ? num(st.state) : null; }
+  function tsd(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "’"); }   // 10890 -> 10'890
+  function lvl(v, good, ok) { return v === null ? "mid" : (v >= good ? "low" : (v >= ok ? "mid" : "high")); }   // low = gruen
+  function renderSleep() {
+    var v = fv("sleep"), m = fv("sleep_min");
+    setText($("heatLab"), "Schlaf");
+    setText($("heatVal"), v === null ? "-" : String(Math.round(v)));
+    setText($("heatSub"), m === null ? "" : dur(m));
+    $("heatDot").className = "dot " + lvl(v, 80, 60);
+  }
+  function renderBattery() {
+    var v = fv("battery"), r = fv("rest_hr");
+    setText($("watLab"), "Body Battery");
+    setText($("watVal"), v === null ? "-" : Math.round(v) + " %");
+    setText($("watSub"), r === null ? "" : "Ruhepuls " + Math.round(r));
+  }
+  function frow(label, pct, val, cls) {
+    return '<div class="frow"><div class="fl">' + label + '</div><div class="fb"><div class="ff ' + cls + '" style="width:' +
+      Math.max(0, Math.min(100, Math.round(pct))) + '%"></div></div><div class="fv">' + val + '</div></div>';
+  }
+  function renderFit() {
+    if (!cfg.fit) { return; }
+    var s = fv("steps"), g = fv("goal"), y = fv("yesterday"), w = fv("intensity"), bat = fv("battery"), r = fv("rest_hr"),
+        sl = fv("sleep"), tg = S[cfg.fit.intensity] ? num(S[cfg.fit.intensity].attributes.target) : null,
+        msg, rest, h = "", foot = [], hr = new Date().getHours();
+    if (s === null || g === null || g <= 0) {
+      setText($("fitmsg"), "Die Garmin-Daten werden geladen …");
+    } else {
+      rest = Math.round(g - s);
+      if (rest <= 0) { msg = "Tagesziel geschafft – stark, weiter so!"; }
+      else if (y !== null && y > 0 && s > y) { msg = "Schon mehr Schritte als gestern – noch " + tsd(rest) + " bis zum Tagesziel."; }
+      else if (hr >= 20) { msg = "Noch " + tsd(rest) + " Schritte bis zum Tagesziel – morgen ein neuer Anlauf?"; }
+      else if (hr >= 17) { msg = "Noch " + tsd(rest) + " Schritte bis zum Tagesziel – ein Abendspaziergang zu zweit?"; }
+      else { msg = "Noch " + tsd(rest) + " Schritte bis zum Tagesziel – eine kleine Runde an der frischen Luft?"; }
+      setText($("fitmsg"), msg);
+      h += frow("Schritte heute", s / g * 100, tsd(s) + " / " + tsd(g), rest <= 0 ? "done" : "steps");
+    }
+    if (w !== null && tg !== null && tg > 0) {
+      h += frow("Intensität Woche", w / tg * 100, Math.round(w) + " / " + Math.round(tg) + " Min", w >= tg ? "done" : "act");
+    }
+    if (bat !== null) { h += frow("Body Battery", bat, Math.round(bat) + " %", "bat"); }
+    setHtml($("fitbars"), h);
+    if (y !== null) { foot.push("Gestern " + tsd(y) + " Schritte"); }
+    if (sl !== null) { foot.push("Schlaf " + Math.round(sl)); }
+    if (r !== null) { foot.push("Ruhepuls " + Math.round(r)); }
+    setText($("fitfoot"), foot.join(" · "));
   }
 
   // ---------- Waesche ----------
@@ -390,21 +497,30 @@
   var musicPlaying = false;
   function musicSt() { return cfg.music && cfg.music.entity ? S[cfg.music.entity] : null; }
   function renderMusic() {
-    var el = $("musicrow"), st = musicSt(), a, title, artist, paused, cls;
+    var el = $("musicrow"), st = musicSt(), a, title, artist, paused, cls, avail, vol, tr;
+    if (!cfg.music || !cfg.music.entity) { if (el.className !== "mrow hidden") { el.className = "mrow hidden"; } return; }
+    avail = !!st && st.state !== "unavailable" && st.state !== "unknown";
     paused = !!st && st.state === "paused";
     musicPlaying = !!st && st.state === "playing";
-    cls = "mrow" + (musicPlaying || paused ? " run" : " hidden");
+    tr = musicPlaying || paused;
+    cls = "mrow" + (avail ? " run" : " idle");
     if (el.className !== cls) { el.className = cls; }
-    if (!musicPlaying && !paused) { return; }
-    a = st.attributes;
-    title = a.media_title || a.app_name || "Musik";
-    artist = a.media_artist || "";
     setHtml($("musicic"), ICON.music);
-    setText($("musicmain"), "Küche · " + title + (paused ? " (pausiert)" : ""));
-    setText($("musicsub"), artist);
     setHtml($("mprev"), ICON.prev);
     setHtml($("mnext"), ICON.next);
     setHtml($("mplay"), paused ? ICON.play : ICON.pause);
+    $("mprev").style.display = $("mnext").style.display = $("mplay").style.display = tr ? "" : "none";
+    a = avail ? st.attributes : {};
+    vol = num(a.volume_level);
+    if (tr) {
+      title = a.media_title || a.app_name || "Musik";
+      artist = a.media_artist || "";
+      setText($("musicmain"), "Küche · " + title + (paused ? " (pausiert)" : ""));
+      setText($("musicsub"), artist + (vol !== null ? (artist ? " · " : "") + "Ton " + Math.round(vol * 100) : ""));
+    } else {
+      setText($("musicmain"), "Küche · " + (avail ? "Keine Musik" : "Nicht erreichbar"));
+      setText($("musicsub"), vol !== null ? "Ton " + Math.round(vol * 100) : "");
+    }
   }
   function musicCall(service, okMsg) {
     callService("media_player", service, [cfg.music.entity], function (ok) {
@@ -528,8 +644,37 @@
     }
     setHtml($("pcols"), h);
   }
+  var RKEYS = [["KEY_POWER","Aus"],["KEY_UP","▲"],["KEY_HOME","Start"],["KEY_VOLUP","Lauter"],
+    ["KEY_LEFT","◀"],["KEY_ENTER","OK"],["KEY_RIGHT","▶"],["KEY_VOLDOWN","Leiser"],
+    ["KEY_RETURN","Zurück"],["KEY_DOWN","▼"],["KEY_CHUP","Prog +"],["KEY_CHDOWN","Prog −"]];
+  var VAC_LABEL = { docked: "Zuhause", cleaning: "Putzt gerade", paused: "Pausiert", returning: "Fährt zurück", idle: "Bereit", error: "Problem" };
+  function btn(label, attr, cls) { return '<button type="button" class="cb ' + (cls || "") + '" ' + attr + '>' + label + '</button>'; }
+  function renderHouse() {
+    var h = '<div class="pct">Rolläden</div>', i, x, st, v, b, vs;
+    h += '<div class="crow">' + '<div class="cl"><div class="cn">Alle Rolläden</div></div><div class="cbtns">' +
+      btn("Auf", 'data-a="cover.open_cover" data-e="all"') + btn("Zu", 'data-a="cover.close_cover" data-e="all"') + '</div></div>';
+    for (i = 0; i < cfg.shutters.length; i++) {
+      x = cfg.shutters[i]; st = S[x.entity];
+      h += '<div class="crow' + (st && st.state !== "closed" ? " on" : "") + '"><div class="cl"><div class="cn">' + x.label +
+        '</div><div class="cs">' + (st ? ({ open: "Offen", closed: "Zu", opening: "Fährt auf", closing: "Fährt zu" }[st.state] || st.state) : "-") + '</div></div><div class="cbtns">' +
+        btn("Auf", 'data-a="cover.open_cover" data-e="' + i + '"') + btn("Stopp", 'data-a="cover.stop_cover" data-e="' + i + '"') +
+        btn("Zu", 'data-a="cover.close_cover" data-e="' + i + '"') + '</div></div>';
+    }
+    v = S[cfg.vac.entity]; b = S[cfg.vac.battery]; vs = v ? v.state : "";
+    h += '<div class="pct">' + cfg.vac.label + '</div><div class="crow' + (vs === "cleaning" ? " on" : "") + '"><div class="cl"><div class="cn">Narwal</div><div class="cs">' +
+      (VAC_LABEL[vs] || vs || "-") + (b && num(b.state) !== null ? " · " + Math.round(num(b.state)) + " %" : "") + '</div></div><div class="cbtns">' +
+      btn("Los", 'data-a="vacuum.start" data-e="v"') + btn("Pause", 'data-a="vacuum.pause" data-e="v"') + btn("Heim", 'data-a="vacuum.return_to_base" data-e="v"') + '</div></div>';
+    setHtml($("pcols"), h);
+  }
+  function renderRemote() {
+    var h = '<div id="rgrid">', i;
+    for (i = 0; i < RKEYS.length; i++) { h += btn(RKEYS[i][1], 'data-k="' + RKEYS[i][0] + '"', "rk"); }
+    setHtml($("pcols"), h + '</div>');
+  }
   function renderPanel() {
-    if (panelType === "energy") { renderEnergy(); }
+    if (panelType === "house") { renderHouse(); }
+    else if (panelType === "remote") { renderRemote(); }
+    else if (panelType === "energy") { renderEnergy(); }
     else if (panelType === "charge") { renderCharge(); }
   }
   function armPanel() {
@@ -539,7 +684,7 @@
   function openPanel(t) {
     panelType = t;
     $("panel").className = "";
-    setText($("ptitle"), t === "energy" ? "Strom im Haus" : "Laden");
+    setText($("ptitle"), { energy: "Strom im Haus", house: "Rolläden und Saugroboter", remote: "Fernbedienung Fernseher" }[t] || "Laden");
     $("pbody").className = t;
     setText($("psum"), ""); setText($("pfoot"), "");
     if (t === "charge") { setText($("psum"), "Wie soll geladen werden?"); setText($("pfoot"), "Smart: evcc wählt selbst, wann geladen wird. Sofort: lädt gleich los. Aus: nicht laden."); }
@@ -553,6 +698,25 @@
   $("energyOpen").addEventListener("click", function () { openPanel("energy"); });
   $("chargeOpen").addEventListener("click", function () { openPanel("charge"); });
   $("pclose").addEventListener("click", closePanel);
+  if (!cfg.remote) { $("remoteOpen").style.display = "none"; }
+  $("houseOpen").addEventListener("click", function () { openPanel("house"); });
+  $("remoteOpen").addEventListener("click", function () { openPanel("remote"); });
+  $("pcols").addEventListener("click", function (e) {
+    var el = e.target, a, k, t, ents, i;
+    while (el && el !== $("pcols") && !(el.getAttribute && (el.getAttribute("data-a") || el.getAttribute("data-k")))) { el = el.parentNode; }
+    if (!el || el === $("pcols")) { return; }
+    k = el.getAttribute("data-k");
+    if (k && panelType === "remote") {
+      callService("remote", "send_command", [cfg.remote], function (ok) { if (!ok) { toast("Das hat leider nicht geklappt", true); } }, { command: k });
+      return;
+    }
+    a = el.getAttribute("data-a"); t = el.getAttribute("data-e");
+    if (!a || panelType !== "house") { return; }
+    if (t === "all") { ents = []; for (i = 0; i < cfg.shutters.length; i++) { ents.push(cfg.shutters[i].entity); } }
+    else if (t === "v") { ents = [cfg.vac.entity]; }
+    else { ents = [cfg.shutters[parseInt(t, 10)].entity]; }
+    callService(a.split(".")[0], a.split(".")[1], ents, function (ok) { toast(ok ? "Erledigt" : "Das hat leider nicht geklappt", !ok); });
+  });
   $("pcols").addEventListener("click", function (e) {
     var el = e.target, i, m, c, prev;
     while (el && el !== $("pcols") && !(el.getAttribute && el.getAttribute("data-m"))) { el = el.parentNode; }
@@ -567,7 +731,7 @@
   });
   document.addEventListener("click", function () { if (panelType) { armPanel(); } }, true);
 
-  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWater(); renderWeather(); renderLights(); renderLaundry(); renderTv(); renderMusic(); renderKids(); renderMute(); renderPanel(); }
+  function renderAll() { renderTemp(); renderPower(); renderHeat(); renderWater(); renderWeather(); renderFit(); renderLights(); renderLaundry(); renderTv(); renderMusic(); renderKids(); renderMute(); renderPanel(); }
 
   // ---------- Bedienung ----------
   function toast(msg, err) {
@@ -620,17 +784,35 @@
   var WD = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
   var MO = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
+  // Tageszeit-Modus: Morgen (Wetter) / Tag (Kochen) / Abend (Fernsehen); dazwischen schwarz (Nacht)
+  function calcMode(h) {
+    var m = cfg.modes || {}, mf = m.morning_from === undefined ? 4 : m.morning_from,
+        df = m.day_from === undefined ? 10 : m.day_from, ef = m.evening_from === undefined ? 20 : m.evening_from;
+    if (h >= ef || h < mf) { return "abend"; }
+    return h >= df ? "tag" : "morgen";
+  }
+  function isBlack(h) {
+    var m = cfg.modes || {}, f = m.black_from === undefined ? 1 : m.black_from, t = m.black_to === undefined ? 4 : m.black_to;
+    if (f === t) { return false; }
+    return f > t ? (h >= f || h < t) : (h >= f && h < t);
+  }
+
   function tick() {
-    var d = new Date(), h = d.getHours();
+    var d = new Date(), h = d.getHours(), nm = calcMode(h);
     setText($("clock"), pad(h) + ":" + pad(d.getMinutes()));
     setText($("date"), WD[d.getDay()] + ", " + d.getDate() + ". " + MO[d.getMonth()]);
     setText($("greeting"), h < 11 ? "Guten Morgen" : (h < 17 ? "Guten Tag" : "Guten Abend"));
-    var cls = document.body.className.replace(/\bdim\b/g, "").replace(/\s+$/, "");
-    if (cfg.night && cfg.night.enabled && Date.now() > undimUntil) {
-      var f = cfg.night.from, t = cfg.night.to;
-      if (f > t ? (h >= f || h < t) : (h >= f && h < t)) { cls += " dim"; }
+    var cls = document.body.className.replace(/\b(dim|dark|mode-\w+)\b/g, "").replace(/\s+/g, " ").replace(/^\s|\s$/g, "");
+    cls += " mode-" + nm;
+    if (Date.now() > undimUntil) {
+      if (isBlack(h)) { cls += " dark"; }
+      else if (cfg.night && cfg.night.enabled) {
+        var f = cfg.night.from, t = cfg.night.to;
+        if (f > t ? (h >= f || h < t) : (h >= f && h < t)) { cls += " dim"; }
+      }
     }
     if (document.body.className !== cls) { document.body.className = cls; }
+    if (nm !== mode) { mode = nm; renderScenes(); renderAll(); }
   }
 
   function pixelShift() {
@@ -666,6 +848,7 @@
   renderMusic();
   renderKids();
   renderMute();
+  renderFit();
   tick();
   setInterval(function () { tick(); renderLaundry(); }, 10000);
   setInterval(pixelShift, 5 * 60 * 1000);

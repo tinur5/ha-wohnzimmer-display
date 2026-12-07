@@ -15,13 +15,22 @@
       <div id="greeting"></div>
       <div id="clock"></div>
       <div id="date"></div>
+      <div id="wmini"></div>
       <div id="weather" class="card">
         <div id="wnow">
           <div id="wicon"></div>
           <div id="wtemp"></div>
           <div id="wtext"><div id="wcond"></div><div id="wlabel">Draussen</div></div>
         </div>
+        <div id="wdet"></div>
+        <div id="wrain"></div>
+        <div id="wh"></div>
         <div id="fc"></div>
+      </div>
+      <div id="fit" class="card">
+        <div id="fitmsg"></div>
+        <div id="fitbars"></div>
+        <div id="fitfoot"></div>
       </div>
     </div>
 
@@ -38,12 +47,12 @@
           <div class="sub"><span class="dot" id="powDot"></span><span id="powSub"></span></div>
         </div>
         <div class="card info">
-          <div class="lab">Heizung</div>
+          <div class="lab" id="heatLab">Heizung</div>
           <div class="val" id="heatVal">-</div>
           <div class="sub"><span class="dot" id="heatDot"></span><span id="heatSub"></span></div>
         </div>
         <div class="card info">
-          <div class="lab">Wasser heute</div>
+          <div class="lab" id="watLab">Wasser heute</div>
           <div class="val" id="watVal">-</div>
           <div class="sub" id="watSub"></div>
         </div>
@@ -76,7 +85,7 @@
   </div>
 
   <div id="bottom">
-    <div id="stitle">Stimmung wählen<span id="tools"><button class="tool" id="energyOpen" type="button">Strom</button><button class="tool" id="chargeOpen" type="button">Laden</button><button id="kidsOn" class="tool" type="button">Kinder allein</button></span></div>
+    <div id="stitle">Stimmung wählen<span id="tools"><button class="tool" id="houseOpen" type="button">Haus</button><button class="tool" id="remoteOpen" type="button">Fernbedienung</button><button class="tool" id="energyOpen" type="button">Strom</button><button class="tool" id="chargeOpen" type="button">Laden</button><button id="kidsOn" class="tool" type="button">Kinder allein</button></span></div>
     <div id="scenes"></div>
   </div>
 

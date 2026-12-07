@@ -11,6 +11,7 @@ Das Display bekommt KEIN Token. Dieser Server meldet sich selbst bei Home Assist
   - Kinder-allein-Modus ein/aus und den Rufknopf druecken (zwei Hilfsschalter)
   - Wasserverbrauch heute und die Energie-Uebersicht (Strom woher / wohin) lesen
   - die evcc-Lademodi (Aus / Smart / Sofort) der festgelegten Geraete umstellen
+  - Fitnesswerte (Garmin) und die Stunden der Tageszeit-Modi lesen bzw. an die Seite geben
 Alles andere wird abgelehnt. Nur Python-Standardbibliothek, keine Pakete noetig.
 """
 import asyncio
@@ -50,6 +51,50 @@ KIDS_MODE, KIDS_BTN = KIDS_MODE or "", KIDS_BTN or ""
 # Wasserverbrauch heute (Partei und ganzes Haus); fehlt die Option, gelten diese Namen
 WATER = OPT.get("water_entity") or "sensor.graf_wasser_heute"
 WATER_HOUSE = OPT.get("water_house_entity") or "sensor.haus_wasser_heute"
+
+# Tageszeit-Modi (volle Stunden, Ortszeit des Displays); fehlen die Optionen, gelten diese Werte:
+#   04-10 Morgen (Wetter), 10-20 Tag (Kochen), 20-01 Abend (Fernsehen), 01-04 schwarz
+def _hour(key, default):
+    v = OPT.get(key)
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 23 else default
+
+
+# Rolllaeden, Saugroboter und TV-Fernbedienung (Menue "Haus"); die Fernbedienung (remote.*) erscheint erst,
+# wenn die Samsung-Integration eingerichtet und "remote_entity" eingetragen ist.
+SHUTTERS = [
+    {"label": "Elternbad", "entity": "cover.elternbad_elternbad_rolladen"},
+    {"label": "Elternschlafzimmer", "entity": "cover.rolladen_elternschlafzimmer_graf"},
+    {"label": "Elterngarderobe", "entity": "cover.rolladen_elterngarderobe_graf"},
+    {"label": "Gang unten", "entity": "cover.rolladen_gang_graf"},
+    {"label": "Gang oben", "entity": "cover.rolladen_gang_og_graf"},
+    {"label": "Waschküche", "entity": "cover.rolladen_waschkuche_graf"},
+]
+VAC = {"entity": "vacuum.narwal_flow_vacuum", "battery": "sensor.narwal_flow_batterie",
+       "label": "Saugroboter"}
+REMOTE = OPT.get("remote_entity") or ""
+REMOTE_KEYS = {"KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT", "KEY_ENTER", "KEY_RETURN", "KEY_HOME", "KEY_MENU",
+               "KEY_VOLUP", "KEY_VOLDOWN", "KEY_MUTE", "KEY_POWER", "KEY_CHUP", "KEY_CHDOWN", "KEY_PLAY",
+               "KEY_PAUSE", "KEY_SOURCE"}
+
+MODES = {
+    "morning_from": _hour("mode_morning_from", 4),
+    "day_from": _hour("mode_day_from", 10),
+    "evening_from": _hour("mode_evening_from", 20),
+    "black_from": _hour("mode_black_from", 1),
+    "black_to": _hour("mode_black_to", 4),
+}
+
+# Fitness (Garmin-Integration): nur lesen, zur Motivation am Display
+FIT = {
+    "steps": "sensor.garmin_connect_schritte",
+    "goal": "sensor.garmin_connect_tagliches_schrittziel",
+    "yesterday": "sensor.garmin_connect_schritte_gestern",
+    "intensity": "sensor.garmin_connect_intensive_minuten_pro_woche",
+    "battery": "sensor.garmin_connect_body_battery",
+    "sleep": "sensor.garmin_connect_schlafwert",
+    "sleep_min": "sensor.garmin_connect_schlafdauer",
+    "rest_hr": "sensor.garmin_connect_ruhepuls",
+}
 
 # Energie-Uebersicht: nur lesen
 ENERGY = {
@@ -92,6 +137,11 @@ CFG = {
     "water": {"entity": WATER, "house": WATER_HOUSE},
     "energy": ENERGY,
     "charge": CHARGE,
+    "modes": MODES,
+    "fit": FIT,
+    "shutters": SHUTTERS,
+    "vac": VAC,
+    "remote": REMOTE,
 }
 LIGHTS = {e for g in OPT["lights"] for e in g["entities"]}
 SCENES = {s["entity"] for s in OPT["scenes"]}
@@ -104,8 +154,10 @@ CHARGE_SELECT = {c["mode"] for c in CHARGE}
 ENERGY_READ = set(ENERGY["pv"] + ENERGY["battery"] + ENERGY["soc"] + ENERGY["pv_today"] + [ENERGY["grid"]]) | \
     {u["entity"] for u in ENERGY["users"]}
 CHARGE_READ = {e for c in CHARGE for e in (c["mode"], c["power"], c["charging"], c["connected"]) if e}
-READ = {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"], WATER, WATER_HOUSE} | LIGHTS | LAUNDRY | \
-    MEDIA | MUTE | MUSIC | KIDS | ENERGY_READ | CHARGE_READ
+FIT_READ = set(FIT.values())
+HOUSE_READ = {x["entity"] for x in SHUTTERS} | {VAC["entity"], VAC["battery"]} | ({REMOTE} if REMOTE else set())
+READ = HOUSE_READ | {OPT["temp_entity"], OPT["power_entity"], OPT["heat_entity"], OPT["weather"], WATER, WATER_HOUSE} | LIGHTS | LAUNDRY | \
+    MEDIA | MUTE | MUSIC | KIDS | ENERGY_READ | CHARGE_READ | FIT_READ
 
 
 def entity_list(target):
@@ -167,6 +219,17 @@ def filter_message(m):
                     and isinstance(d["temperature"], (int, float)) and 5 <= d["temperature"] <= 30:
                 return {"id": i, "type": t, "domain": dom, "service": srv,
                         "service_data": {"temperature": float(d["temperature"])}, "target": {"entity_id": ents}}
+            return None
+        if dom == "cover" and srv in ("open_cover", "close_cover", "stop_cover") and \
+                all(e in {x["entity"] for x in SHUTTERS} for e in ents):
+            return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
+        if dom == "vacuum" and srv in ("start", "pause", "return_to_base") and ents == [VAC["entity"]]:
+            return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
+        if dom == "remote" and srv == "send_command" and REMOTE and ents == [REMOTE]:
+            d = m.get("service_data")
+            if isinstance(d, dict) and set(d) == {"command"} and d["command"] in REMOTE_KEYS:
+                return {"id": i, "type": t, "domain": dom, "service": srv, "service_data": {"command": d["command"]},
+                        "target": {"entity_id": ents}}
             return None
         if dom == "homeassistant" and srv == "turn_off" and all(e in LIGHTS for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
