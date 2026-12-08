@@ -1,0 +1,119 @@
+name: "Wohnzimmer-Display"
+version: "1.20.0"
+slug: "wohnzimmer_display"
+description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen, Fitness) für das Samsung-Display bereit; Inhalte wechseln mit der Tageszeit."
+arch: [aarch64, amd64, armv7]
+startup: application
+boot: auto
+init: false
+homeassistant_api: true
+ports:
+  8099/tcp: 8099
+ports_description:
+  8099/tcp: "Display-Seite"
+options:
+  night_enabled: true
+  night_from: 22
+  night_to: 6
+  mode_morning_from: 4
+  mode_day_from: 10
+  mode_evening_from: 20
+  mode_black_from: 1
+  mode_black_to: 4
+  temp_entity: "climate.wohnzimmer"
+  temp_sub: "Küche, Essen & Wohnen"
+  weather: "weather.forecast_home"
+  power_entity: "sensor.wohnung_leistung"
+  heat_entity: "sensor.heizung_leistung"
+  lights:
+    - label: "Küche"
+      entities: ["switch.licht_kueche"]
+    - label: "Gang & Treppe"
+      entities: ["switch.licht_gang", "switch.licht_treppe"]
+    - label: "WC"
+      entities: ["switch.licht_wc"]
+    - label: "Büro"
+      entities: ["switch.licht_buero"]
+    - label: "Bad"
+      entities: ["switch.licht_bad"]
+    - label: "Schlafzimmer"
+      entities: ["switch.licht_schlafzimmer"]
+    - label: "Keller"
+      entities: ["switch.licht_keller"]
+  laundry:
+    - label: "Waschmaschine"
+      state_entity: "sensor.waschmaschine_status"
+      phase_entity: "sensor.waschmaschine_phase"
+      time_entity: "sensor.waschmaschine_restzeit"
+  tv_entity: "media_player.fernseher"
+  tv_sources: []
+  xbox_entity: ""
+  mute_players: ["media_player.fernseher"]
+  music_entity: "media_player.kuche"
+  remote_entity: ""
+  kids_mode_entity: "input_boolean.kinder_allein"
+  kids_button_entity: "input_boolean.kinder_rufknopf"
+  mom_button_entity: "input_boolean.mama_rufknopf"
+  kids_call_entity: "input_boolean.kinder_notruf"
+  water_entity: "sensor.wohnung_wasser_heute"
+  water_house_entity: "sensor.haus_wasser_heute"
+  calendars:
+    - {entity: "calendar.person_1", name: "Person 1"}
+    - {entity: "calendar.person_2", name: "Person 2"}
+  work_calendar: "calendar.arbeit"
+  work_name: "Person 1"
+  scenes:
+    - {entity: "scene.fernsehen", label: "Fernsehen", icon: "tv", desc: "Küchenlichter aus", modes: ["tag", "abend"]}
+    - {entity: "scene.essen", label: "Essen", icon: "essen", desc: "Küchenlicht an, Arbeitsfläche aus", modes: ["morgen", "tag"]}
+    - {entity: "scene.kochen", label: "Kochen", icon: "kochen", desc: "Küchenlicht und Arbeitsfläche an", modes: ["morgen", "tag"]}
+    - {entity: "scene.spielen", label: "Spielen", icon: "spielen", desc: "Küchenlicht und Arbeitsfläche an", modes: ["tag"]}
+    - {entity: "scene.hausaufgaben", label: "Hausaufgaben", icon: "hausaufgaben", desc: "Küchenlicht und Arbeitsfläche an", modes: ["tag"]}
+schema:
+  night_enabled: bool
+  night_from: int(0,23)
+  night_to: int(0,23)
+  mode_morning_from: int(0,23)?
+  mode_day_from: int(0,23)?
+  mode_evening_from: int(0,23)?
+  mode_black_from: int(0,23)?
+  mode_black_to: int(0,23)?
+  temp_entity: str
+  temp_sub: str?
+  weather: str
+  power_entity: str
+  heat_entity: str
+  lights:
+    - label: str
+      entities: [str]
+  laundry:
+    - label: str
+      state_entity: str
+      phase_entity: str
+      time_entity: str
+  tv_entity: str
+  tv_sources:
+    - source: str
+      name: str
+  xbox_entity: str?
+  mute_players: [str]
+  music_entity: str?
+  remote_entity: str?
+  kids_mode_entity: str?
+  kids_button_entity: str?
+  mom_button_entity: str?
+  kids_call_entity: str?
+  water_entity: str?
+  water_house_entity: str?
+  haus_json: str?
+  scenes:
+    - entity: str
+      label: str
+      icon: str
+      desc: str?
+      modes:
+        - "str?"
+  work_calendar: str?
+  work_name: str?
+  calendars:
+    - entity: str
+      name: str

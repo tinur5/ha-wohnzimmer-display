@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zuhause</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="shift">
+  <div id="banner"></div>
+
+  <div id="top">
+    <div id="left">
+      <div id="greeting"></div>
+      <div id="clock"></div>
+      <div id="date"></div>
+      <div id="wmini"></div>
+      <div id="weather" class="card">
+        <div id="wnow">
+          <div id="wicon"></div>
+          <div id="wtemp"></div>
+          <div id="wtext"><div id="wcond"></div><div id="wlabel">Draussen</div></div>
+        </div>
+        <div id="wdet"></div>
+        <div id="wrain"></div>
+        <div id="wh"></div>
+        <div id="fc"></div>
+      </div>
+      <div id="fit" class="card">
+        <div id="fitmsg"></div>
+        <div id="fitbars"></div>
+        <div id="fitfoot"></div>
+      </div>
+    </div>
+
+    <div id="right">
+      <div id="infos">
+        <div class="card info">
+          <div class="lab">Temperatur</div>
+          <div class="val" id="tempVal">-</div>
+          <div class="sub trow"><span id="tempSub"></span><span class="tbs"><button class="tb sm" id="tempDown" type="button">&minus;</button><button class="tb sm" id="tempUp" type="button">+</button></span></div>
+        </div>
+        <div class="card info">
+          <div class="lab">Strom</div>
+          <div class="val" id="powVal">-</div>
+          <div class="sub"><span class="dot" id="powDot"></span><span id="powSub"></span></div>
+        </div>
+        <div class="card info">
+          <div class="lab" id="heatLab">Heizung</div>
+          <div class="val" id="heatVal">-</div>
+          <div class="sub"><span class="dot" id="heatDot"></span><span id="heatSub"></span></div>
+        </div>
+        <div class="card info">
+          <div class="lab" id="watLab">Wasser heute</div>
+          <div class="val" id="watVal">-</div>
+          <div class="sub" id="watSub"></div>
+        </div>
+      </div>
+
+      <div id="mid">
+      <div id="lights" class="card">
+        <div id="lhead"><span id="ltitle">Lichter</span><span id="lhint"></span></div>
+        <div id="chips"></div>
+      </div>
+      <div id="cal" class="card">
+        <div id="work"></div>
+        <div id="calrows"></div>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="status">
+    <div id="laundry"></div>
+    <div id="media" class="card st">
+      <div id="mrows">
+        <div id="tvrow" class="mrow idle">
+          <div class="sic" id="tvic"></div>
+          <div class="stx"><div class="mt"><span id="tvlab">Fernseher</span> · <span id="tvmain">-</span></div><div class="ss" id="tvsub"></div></div>
+          <div class="mctl"><button class="tb sm" id="tvdown" aria-label="Leiser">&minus;</button><button class="tb sm" id="tvup" aria-label="Lauter">+</button><button class="tb sm off" id="tvoff">Aus</button></div>
+        </div>
+        <div id="musicrow" class="mrow hidden">
+          <div class="sic" id="musicic"></div>
+          <div class="stx"><div class="mt" id="musicmain">-</div><div class="ss" id="musicsub"></div></div>
+          <div class="mctl"><button class="tb sm" id="mprev" aria-label="Zurück"></button><button class="tb sm" id="mplay" aria-label="Pause"></button><button class="tb sm" id="mnext" aria-label="Weiter"></button><button class="tb sm" id="mdown" aria-label="Leiser">&minus;</button><button class="tb sm" id="mup" aria-label="Lauter">+</button></div>
+        </div>
+      </div>
+      <button id="mute" type="button"><div id="muteic"></div><div id="mutemain">Alles stumm</div><div id="mutesub">Antippen</div></button>
+    </div>
+  </div>
+
+  <div id="bottom">
+    <div id="scenes"></div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+<div id="bg"><i></i><i></i><i></i><i></i></div>
+<div id="tabs">
+  <button class="tab sel" data-t="" type="button">Start</button>
+  <button class="tab" data-t="house" id="houseOpen" type="button">Storen</button>
+  <button class="tab" data-t="energy" type="button">Strom</button>
+  <button class="tab" data-t="charge" type="button">Laden</button>
+  <button class="tab" data-t="calendar" type="button">Kalender</button>
+  <button class="tab" data-t="remote" id="remoteOpen" type="button">TV</button>
+  <span class="gap"></span>
+  <button id="kidsOn" class="tool" type="button">Kinder allein</button>
+  <button id="callPapa" class="tool call" type="button">Papa anrufen</button>
+  <button id="callMama" class="tool call" type="button">Mama anrufen</button>
+</div>
+<div id="panel" class="hidden">
+  <div id="phead"><span id="ptitle"></span></div>
+  <div id="pbody"><div id="psum"></div><div id="pcols"></div><div id="pfoot"></div></div>
+</div>
+<div id="kids" class="hidden">
+  <div id="kidsTitle">Brauchst du Hilfe?</div>
+  <button id="kidsBtn" type="button"><span id="kidsBtnT">Papa &amp; Mama rufen</span></button>
+  <div id="kidsMsg"></div>
+  <button id="kidsDone" type="button">Jemand ist dran</button>
+  <button id="kidsExit" type="button">Beenden</button>
+</div>
+<script charset="utf-8" src="config.js"></script>
+<script charset="utf-8" src="app.js"></script>
+</body>
+</html>

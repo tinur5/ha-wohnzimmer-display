@@ -1,0 +1,13 @@
+# Änderungen
+
+## 1.20.0
+- Neutrale Beispielwerte; eigene Hausdaten über die Option `haus_json`
+
+## 1.18.0
+- «Mama anrufen»; «Kinder allein» ruft zuerst Papa, dann Mama
+- Anrufknöpfe durch Antippen wieder freigeben
+- Tableiste unten, Rückkehr zur Startseite nach 5 Minuten
+- Storenposition als Grafik und in Prozent; Storen Waschküche auf die richtige Entität
+- Schlichter Hintergrund ohne Sterne, dezente Animationen
+- Keine Erfolgsmeldungen mehr
+- Dokumentation und MIT-Lizenz
