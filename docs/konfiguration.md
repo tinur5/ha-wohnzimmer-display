@@ -8,7 +8,7 @@
 | `power_entity`, `heat_entity` | Strom- und Heizleistung |
 | `water_entity`, `water_house_entity` | Wasserverbrauch heute |
 | `lights` | Lichtgruppen (`label`, `entities`) |
-| `scenes` | Szenen (`entity`, `label`, `icon`, `desc`, `modes`) |
+| `scenes` | Szenen oder Skripte (`entity`, `label`, `icon`, `desc`, `modes`) |
 | `laundry` | Waschmaschine/Trockner |
 | `tv_entity`, `tv_sources`, `xbox_entity`, `remote_entity` | Fernseher; der Tab «TV» erscheint nur mit `remote_entity` |
 | `music_entity`, `mute_players` | Musik und «Alles stumm» |

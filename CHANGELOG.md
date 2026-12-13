@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.21.0
+- Knöpfe auf der Startseite können auch Skripte starten (`script.…`), z. B. für den Saugroboter
+- Neue Symbole `sauger` und `wischen`
+
 ## 1.20.0
 - Neutrale Beispielwerte; eigene Hausdaten über die Option `haus_json`
 

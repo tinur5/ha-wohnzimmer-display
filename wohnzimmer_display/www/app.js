@@ -28,6 +28,8 @@
     kochen: svg('<path d="M12 30h40v14a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8z"/><path d="M6 30h52M22 22c0-4 4-5 4-10M34 22c0-4 4-5 4-10M46 22c0-4 4-5 4-10"/>'),
     spielen: svg('<rect x="10" y="10" width="44" height="44" rx="9"/><circle cx="23" cy="23" r="2.5"/><circle cx="41" cy="23" r="2.5"/><circle cx="32" cy="32" r="2.5"/><circle cx="23" cy="41" r="2.5"/><circle cx="41" cy="41" r="2.5"/>'),
     hausaufgaben: svg('<path d="M10 54l4-14L42 12l10 10-28 28z"/><path d="M36 18l10 10M10 54l10-4"/>'),
+    sauger: svg('<circle cx="32" cy="32" r="22"/><circle cx="32" cy="26" r="6"/><path d="M14 44h36"/>'),
+    wischen: svg('<path d="M46 8L32 34"/><path d="M20 34h24l4 14H16z"/><path d="M22 48v6M32 48v8M42 48v6"/>'),
     bulb: svg('<path d="M32 8a16 16 0 0 0-9 29c2 2 3 4 3 7h12c0-3 1-5 3-7A16 16 0 0 0 32 8z"/><path d="M26 52h12M28 58h8"/>'),
     check: svg('<circle cx="32" cy="32" r="24"/><path d="M20 33l8 8 16-17"/>'),
     sunny: svg('<circle cx="32" cy="32" r="10"/><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M49 15l-4 4M19 45l-4 4"/>'),
@@ -359,13 +361,13 @@
     var i, s, h = "", n = 0, all = true;
     for (i = 0; i < cfg.scenes.length; i++) { if (sceneShown(cfg.scenes[i])) { n++; } }
     if (n === 0) { all = false; n = cfg.scenes.length; }   // nichts passend: lieber alles zeigen
-    $("scenes").className = n <= 2 ? "few" : "";
+    $("scenes").className = n <= 2 ? "few" : (n >= 6 ? "many" : "");
     for (i = 0; i < cfg.scenes.length; i++) {
       s = cfg.scenes[i];
       if (all && !sceneShown(s)) { continue; }
       h += '<button class="scene' + (activeScene === i ? " on" : "") + '" data-i="' + i + '">' + ICON[s.icon] +
         '<span class="n">' + s.label + '</span><span class="d">' + (s.desc || "") + '</span><span class="c">' +
-        (activeScene === i ? "Eingestellt" : "") + '</span></button>';
+        (activeScene === i ? (s.entity.indexOf("script.") === 0 ? "Gestartet" : "Eingestellt") : "") + '</span></button>';
     }
     setHtml($("scenes"), h);
   }
@@ -940,7 +942,9 @@
     var i = parseInt(b.getAttribute("data-i"), 10), s = cfg.scenes[i], prev = activeScene;
     activeScene = i; activeAt = Date.now(); activeKey = null;
     renderScenes();
-    callService("scene", "turn_on", [s.entity], function (ok) {
+    if (s.entity.indexOf("script.") === 0) { setTimeout(function () { if (activeScene === i) { activeScene = null; renderScenes(); } }, 5000); }
+    var dom = s.entity.split(".")[0];
+    callService(dom, "turn_on", [s.entity], function (ok) {
       if (ok) { toast(s.label + " ist eingestellt"); }
       else { activeScene = prev; renderScenes(); toast("Das hat leider nicht geklappt", true); }
     });

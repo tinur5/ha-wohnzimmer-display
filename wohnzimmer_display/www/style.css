@@ -100,6 +100,8 @@ body.offline #banner { display: block; }
 .scene .n { font-size: 3.4vh; margin-top: 0.6vh; letter-spacing: .02em; }
 .scene .d { font-size: 2.1vh; line-height: 2.7vh; height: 5.4vh; margin-top: 0.4vh; padding: 0 0.8vw; text-align: center; color: #6F6179; overflow: hidden; }
 .scene .c { font-size: 2.1vh; height: 2.6vh; color: #4A3F55; }
+.scene:nth-child(6) { background-color: #E6DCF7; }
+.scene:nth-child(7) { background-color: #CFEAF0; }
 .scene:active { background-color: #FFFFFF; }
 /* aktive Szene: kraeftiges Pastell-Pink, weisser Rand */
 .scene.on { background: #F7A8BE; background: linear-gradient(135deg, #F9B6C8 0%, #F6C2A6 100%); border-color: #FFFFFF; color: #4A2A3C; }
@@ -400,3 +402,8 @@ button:active { transform: scale(0.93); }
 #pbody.house .crow { height: 7.4vh; margin-bottom: 0.5vh; }
 #pbody.house .cb { height: 6vh; }
 .win { width: 5vh; height: 6vh; }
+
+/* ab 6 Knoepfen: gleich breit, ohne Beschreibung */
+#scenes.many .scene { min-width: 0; overflow: hidden; }
+#scenes.many .n { font-size: 2.9vh; white-space: nowrap; }
+#scenes.many .d { display: none; }

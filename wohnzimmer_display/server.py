@@ -6,7 +6,7 @@ Das Display bekommt KEIN Token. Dieser Server meldet sich selbst bei Home Assist
   - Zustaende der konfigurierten Entitaeten lesen
   - Wettervorschau lesen
   - den Musik-Player (z. B. Alexa in der Kueche) anzeigen und Zurueck / Pause / Weiter / Leiser / Lauter
-  - die konfigurierten Szenen starten
+  - die konfigurierten Szenen und Skripte (z. B. Saugroboter) starten
   - die konfigurierten Lichter ausschalten
   - Kinder-allein-Modus ein/aus und die Anruf-Schalter setzen (Hilfsschalter)
   - Wasserverbrauch heute und die Energie-Uebersicht (Strom woher / wohin) lesen
@@ -214,7 +214,7 @@ def filter_message(m):
             # Zeitraum legt der Server fest: ab jetzt 7 Tage
             return {"id": i, "type": t, "domain": dom, "service": srv, "service_data": {"duration": {"days": 7}},
                     "target": {"entity_id": ents}, "return_response": True}
-        if dom == "scene" and srv == "turn_on" and all(e in SCENES for e in ents):
+        if dom in ("scene", "script") and srv == "turn_on" and all(e in SCENES and e.startswith(dom + ".") for e in ents):
             return {"id": i, "type": t, "domain": dom, "service": srv, "target": {"entity_id": ents}}
         if dom == "select" and srv == "select_option" and len(ents) == 1 and ents[0] in CHARGE_SELECT:
             d = m.get("service_data")
