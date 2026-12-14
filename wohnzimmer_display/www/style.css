@@ -407,3 +407,16 @@ button:active { transform: scale(0.93); }
 #scenes.many .scene { min-width: 0; overflow: hidden; }
 #scenes.many .n { font-size: 2.9vh; white-space: nowrap; }
 #scenes.many .d { display: none; }
+
+/* ---------- Bus: ersetzt im Zeitfenster Stundenvorschau bzw. Fitness-Karte ---------- */
+#bus { display: none; flex: none; padding: 0.8vh 1.2vw; margin-top: 0.8vh; background-color: #D3F0E2; }
+body.bus #bus { display: block; }
+body.bus #wdet, body.bus #wrain, body.bus #wh, body.bus #fc, body.bus #fit { display: none; }
+body.bus #weather { padding-top: 0.6vh; padding-bottom: 0.6vh; min-height: 0; }
+#bushead { font-size: 2vh; line-height: 2.6vh; color: #5F7A6E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brow { display: flex; align-items: baseline; height: 4.2vh; line-height: 4.2vh; font-size: 2.4vh; white-space: nowrap; }
+.brow .bt { font-size: 3.3vh; font-weight: bold; }
+.brow .bd { width: 2.6vw; margin-left: 0.3vw; color: #C0392B; font-size: 2.1vh; }
+.brow .bl { width: 3.6vw; font-weight: bold; color: #7A4F8E; }
+.brow .bi { flex: 1; overflow: hidden; font-size: 1.8vh; color: #6F6179; }
+.brow .bm { text-align: right; }

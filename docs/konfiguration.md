@@ -15,6 +15,7 @@
 | `kids_mode_entity` | Schalter «Kinder allein» |
 | `kids_button_entity`, `mom_button_entity`, `kids_call_entity` | Anruf-Schalter Papa, Mama, beide nacheinander |
 | `calendars`, `work_calendar`, `work_name` | Kalender (7 Tage) und frei/besetzt |
+| `bus_entry`, `bus_from`, `bus_to` | Busabfahrten: ID des Eintrags der Integration «Swiss public transport» (leer = aus) und Stunden von/bis, Vorgabe 6–8 |
 | `night_*`, `mode_*` | Nachtabsenkung und Tageszeit-Modi |
 
 ## Eigene Hausdaten (`haus_json`)

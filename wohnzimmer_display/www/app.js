@@ -156,6 +156,7 @@
       send({ id: idFh, type: "weather/subscribe_forecast", forecast_type: "hourly", entity_id: cfg.weather });
       startPing();
       loadCalendars();
+      busLoading = false; busAt = 0; renderBus();
     } else if (m.type === "auth_invalid") {
       setConnected(false, "Verbindung wird aufgebaut …");
     } else if (m.type === "pong") {
@@ -525,6 +526,49 @@
     setHtml($("pcols"), calRows(calDays(), 6));
   }
   $("cal").addEventListener("click", function () { openPanel("calendar"); });
+
+  // ---------- Bus: naechste Abfahrten, nur im eingestellten Zeitfenster ----------
+  var busData = null, busAt = 0, busLoading = false;   // busData: Verbindungen, false = nicht erreichbar
+  function busActive() {
+    var b = cfg.bus, h = new Date().getHours();
+    if (!b || !b.enabled || b.from === b.to) { return false; }
+    return b.from < b.to ? (h >= b.from && h < b.to) : (h >= b.from || h < b.to);
+  }
+  function loadBus() {
+    if (!connected || busLoading || !busActive()) { return; }
+    var id = msgId++;
+    busLoading = true; busAt = Date.now();
+    pending[id] = function (ok, result) {
+      var r = ok && result && result.response ? result.response.connections : null;
+      busLoading = false;
+      busData = r || false;
+      renderBus();
+    };
+    send({ id: id, type: "call_service", domain: "swiss_public_transport", service: "fetch_connections", return_response: true });
+    setTimeout(function () { if (pending[id]) { var f = pending[id]; delete pending[id]; f(false); } }, 15000);
+  }
+  function renderBus() {
+    var on = busActive(), i, x, t, late, mins, n = 0, h = "", head = "Bus";
+    document.body.classList.toggle("bus", on);
+    if (!on) { busData = null; busAt = 0; return; }
+    if (Date.now() - busAt >= 60000) { loadBus(); }
+    for (i = 0; busData && i < busData.length && n < 3; i++) {
+      x = busData[i];
+      late = num(x.delay) || 0;
+      t = new Date(x.departure);
+      mins = Math.floor((t.getTime() + late * 60000 - Date.now()) / 60000);
+      if (mins < 0) { continue; }   // schon abgefahren
+      if (n === 0) { head = x.start + " → " + x.destination; }
+      n++;
+      h += '<div class="brow"><span class="bt">' + pad(t.getHours()) + ":" + pad(t.getMinutes()) + '</span><span class="bd">' +
+        (late > 0 ? "+" + late : "") + '</span><span class="bl">' + esc(x.line || "Bus") + '</span><span class="bi">' +
+        (x.transfers > 0 ? x.transfers + "× umsteigen" : "") + '</span><span class="bm">' +
+        (mins === 0 ? "jetzt" : "in " + mins + " Min") + '</span></div>';
+    }
+    if (!n) { h = '<div class="brow">' + (busData === false ? "Fahrplan nicht erreichbar" : (busData ? "Keine Abfahrt gefunden" : "Fahrplan wird geladen …")) + '</div>'; }
+    setText($("bushead"), head);
+    setHtml($("busrows"), h);
+  }
 
   // ---------- Fitness (Garmin): Schlaf und Body Battery am Morgen, Bewegung tagsueber und abends ----------
   function fv(k) { var st = cfg.fit ? S[cfg.fit[k]] : null; return st ? num(st.state) : null; }
@@ -1043,7 +1087,7 @@
   renderFit();
   renderCalendar();
   tick();
-  setInterval(function () { tick(); renderLaundry(); }, 10000);
+  setInterval(function () { tick(); renderLaundry(); renderBus(); }, 10000);
   setInterval(function () { if (connected) { loadCalendars(); } }, 5 * 60 * 1000);
   setInterval(renderCalendar, 60000);
   setInterval(pixelShift, 5 * 60 * 1000);

@@ -9,6 +9,7 @@ Das Display bekommt KEIN Token. Dieser Server meldet sich selbst bei Home Assist
   - die konfigurierten Szenen und Skripte (z. B. Saugroboter) starten
   - die konfigurierten Lichter ausschalten
   - Kinder-allein-Modus ein/aus und die Anruf-Schalter setzen (Hilfsschalter)
+  - die naechsten Busabfahrten der eingestellten Verbindung lesen
   - Wasserverbrauch heute und die Energie-Uebersicht (Strom woher / wohin) lesen
   - die evcc-Lademodi (Aus / Smart / Sofort) der festgelegten Geraete umstellen
   - Fitnesswerte (Garmin) und die Stunden der Tageszeit-Modi lesen bzw. an die Seite geben
@@ -62,6 +63,9 @@ def _hour(key, default):
     v = OPT.get(key)
     return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 23 else default
 
+
+# Busabfahrten (Integration "Swiss public transport"): ID des Eintrags; leer = aus. Stunden: von (inkl.) bis (exkl.)
+BUS = {"entry": OPT.get("bus_entry") or "", "from": _hour("bus_from", 6), "to": _hour("bus_to", 8)}
 
 # Rolllaeden, Saugroboter und TV-Fernbedienung (Menue "Haus"); die Fernbedienung (remote.*) erscheint erst,
 # wenn die Samsung-Integration eingerichtet und "remote_entity" eingetragen ist.
@@ -153,6 +157,7 @@ CFG = {
     "tv": {"entity": OPT["tv_entity"], "sources": OPT["tv_sources"], "xbox": OPT.get("xbox_entity") or ""},
     "mute": OPT["mute_players"],
     "music": {"entity": MUSIC_ENTITY},
+    "bus": {"enabled": bool(BUS["entry"]), "from": BUS["from"], "to": BUS["to"]},
     "kids": {"mode": KIDS_MODE, "button": KIDS_BTN, "mom": MOM_BTN, "both": BOTH_BTN},
     "water": {"entity": WATER, "house": WATER_HOUSE},
     "energy": ENERGY,
@@ -206,6 +211,10 @@ def filter_message(m):
             return {"id": i, "type": t, "entity_id": m["entity_id"], "forecast_type": m["forecast_type"]}
         return None
     if t == "call_service":
+        if m.get("domain") == "swiss_public_transport" and m.get("service") == "fetch_connections" and BUS["entry"]:
+            # Verbindung und Anzahl legt der Server fest, die Seite kann nichts anderes abfragen
+            return {"id": i, "type": t, "domain": m["domain"], "service": m["service"],
+                    "service_data": {"config_entry_id": BUS["entry"], "limit": 6}, "return_response": True}
         ents = entity_list((m.get("target") or {}).get("entity_id"))
         if not ents:
             return None

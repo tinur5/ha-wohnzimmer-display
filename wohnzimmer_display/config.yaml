@@ -1,5 +1,5 @@
 name: "Wohnzimmer-Display"
-version: "1.21.0"
+version: "1.22.0"
 slug: "wohnzimmer_display"
 description: "Stellt die Display-Seite (Zeit, Wetter, Strom, Heizung, Lichter, Szenen, Fitness) für das Samsung-Display bereit; Inhalte wechseln mit der Tageszeit."
 arch: [aarch64, amd64, armv7]
@@ -50,6 +50,9 @@ options:
   xbox_entity: ""
   mute_players: ["media_player.fernseher"]
   music_entity: "media_player.kuche"
+  bus_entry: ""
+  bus_from: 6
+  bus_to: 8
   remote_entity: ""
   kids_mode_entity: "input_boolean.kinder_allein"
   kids_button_entity: "input_boolean.kinder_rufknopf"
@@ -97,6 +100,9 @@ schema:
   xbox_entity: str?
   mute_players: [str]
   music_entity: str?
+  bus_entry: str?
+  bus_from: int(0,23)?
+  bus_to: int(0,23)?
   remote_entity: str?
   kids_mode_entity: str?
   kids_button_entity: str?

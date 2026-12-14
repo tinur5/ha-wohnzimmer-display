@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.22.0
+- Nächste Busabfahrten in einem einstellbaren Zeitfenster (Integration «Swiss public transport», Optionen `bus_entry`, `bus_from`, `bus_to`)
+
 ## 1.21.0
 - Knöpfe auf der Startseite können auch Skripte starten (`script.…`), z. B. für den Saugroboter
 - Neue Symbole `sauger` und `wischen`
