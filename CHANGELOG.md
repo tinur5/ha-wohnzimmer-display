@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.22.1
+- Bus: bei einem Fehler bleiben die letzten Abfahrten sichtbar, neuer Versuch nach 15 s; «nicht erreichbar» erst nach mehreren Fehlschlägen
+
 ## 1.22.0
 - Nächste Busabfahrten in einem einstellbaren Zeitfenster (Integration «Swiss public transport», Optionen `bus_entry`, `bus_from`, `bus_to`)
 

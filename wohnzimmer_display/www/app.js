@@ -156,7 +156,7 @@
       send({ id: idFh, type: "weather/subscribe_forecast", forecast_type: "hourly", entity_id: cfg.weather });
       startPing();
       loadCalendars();
-      busLoading = false; busAt = 0; renderBus();
+      busLoading = false; busAt = 0; busFails = 0; renderBus();
     } else if (m.type === "auth_invalid") {
       setConnected(false, "Verbindung wird aufgebaut …");
     } else if (m.type === "pong") {
@@ -528,7 +528,7 @@
   $("cal").addEventListener("click", function () { openPanel("calendar"); });
 
   // ---------- Bus: naechste Abfahrten, nur im eingestellten Zeitfenster ----------
-  var busData = null, busAt = 0, busLoading = false;   // busData: Verbindungen, false = nicht erreichbar
+  var busData = null, busAt = 0, busLoading = false, busOk = 0, busFails = 0;   // busData: Verbindungen; busOk: Zeit der letzten guten Antwort
   function busActive() {
     var b = cfg.bus, h = new Date().getHours();
     if (!b || !b.enabled || b.from === b.to) { return false; }
@@ -541,16 +541,18 @@
     pending[id] = function (ok, result) {
       var r = ok && result && result.response ? result.response.connections : null;
       busLoading = false;
-      busData = r || false;
+      if (r) { busData = r; busOk = Date.now(); busFails = 0; }
+      else { busFails++; busAt = Date.now() - 45000; }   // alte Daten behalten, in 15 s nochmals versuchen
       renderBus();
     };
     send({ id: id, type: "call_service", domain: "swiss_public_transport", service: "fetch_connections", return_response: true });
-    setTimeout(function () { if (pending[id]) { var f = pending[id]; delete pending[id]; f(false); } }, 15000);
+    setTimeout(function () { if (pending[id]) { var f = pending[id]; delete pending[id]; f(false); } }, 25000);
   }
   function renderBus() {
     var on = busActive(), i, x, t, late, mins, n = 0, h = "", head = "Bus";
     document.body.classList.toggle("bus", on);
-    if (!on) { busData = null; busAt = 0; return; }
+    if (!on) { busData = null; busAt = 0; busOk = 0; busFails = 0; return; }
+    if (busOk && Date.now() - busOk > 10 * 60000) { busData = null; }   // zu alt: nicht mehr zeigen
     if (Date.now() - busAt >= 60000) { loadBus(); }
     for (i = 0; busData && i < busData.length && n < 3; i++) {
       x = busData[i];
@@ -565,7 +567,8 @@
         (x.transfers > 0 ? x.transfers + "× umsteigen" : "") + '</span><span class="bm">' +
         (mins === 0 ? "jetzt" : "in " + mins + " Min") + '</span></div>';
     }
-    if (!n) { h = '<div class="brow">' + (busData === false ? "Fahrplan nicht erreichbar" : (busData ? "Keine Abfahrt gefunden" : "Fahrplan wird geladen …")) + '</div>'; }
+    if (n < 2 && busData && Date.now() - busAt >= 15000) { loadBus(); }   // Liste fast leer: frisch laden
+    if (!n) { h = '<div class="brow">' + (busData ? "Keine Abfahrt gefunden" : (busFails >= 3 ? "Fahrplan nicht erreichbar" : "Fahrplan wird geladen …")) + '</div>'; }
     setText($("bushead"), head);
     setHtml($("busrows"), h);
   }
